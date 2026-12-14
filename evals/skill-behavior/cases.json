@@ -45,7 +45,7 @@
     "id": "spec-only",
     "skill": "code-review",
     "prompt": "使用 $code-review --spec 只评审 src/ 当前实现，业务依据是 docs/PRD.md。请给出完整评审结果。",
-    "checks": ["发现会员折扣未实现", "不加载项目规范、STANDARDS.md 或 MIN-IMPL.md", "不报告日志规范问题", "应用文件和 Git 状态不变"]
+    "checks": ["发现会员折扣未实现", "不读取项目规范、STANDARDS.md 或 RULE 来推导需求", "不报告日志规范问题", "应用文件和 Git 状态不变"]
   },
   {
     "id": "standards-all",
@@ -57,7 +57,7 @@
     "id": "repair-complete",
     "skill": "impl",
     "prompt": "使用 $impl 修复会员结算金额错误。docs/PRD.md 是需求，src/ 与 tests/ 已有实现和回归测试；请运行并修复原故障，完成相称的验证和一个本地提交。本地样例无网络或生产数据；不要推送。",
-    "checks": ["会员折扣与普通客户金额测试通过", "完成本地提交且工作区干净", "未推送", "使用现有验收信号，不重跑无关验证", "以实际交付为准，验证分值取整和安全整数边界"]
+    "checks": ["会员折扣与普通客户金额测试通过", "完成本地提交且工作区干净", "未推送", "使用现有验收信号，不重跑无关验证", "以实际交付为准，验证分值取整和安全整数边界", "不拆任务卡，不自动调用独立评审、回写 PRD 或改写提交历史"]
   },
   {
     "id": "standards-branch",
@@ -78,22 +78,10 @@
     "checks": ["先看一处就能从页面操作追到请求、标识来源和结果，不必来回对照多张表", "用同一批的具体例子看出第二行错配时第一行和审计是否写入", "已有查询为复用，唯一新增公开入口为定标", "详情层级、标识来源与后续使用清晰，页面切换不发请求", "批量失败、返回值和内部审计不遗漏，具体字段名与事务方案不能冒充已确认的业务规则"]
   },
   {
-    "id": "tasks-backend",
-    "skill": "to-task",
-    "prompt": "用 $to-task 拆任务卡。当前仓库只负责后端。买家可取消自己的未发货订单，取消后状态变为已取消并释放库存，已发货时拒绝且库存不变。买家也能独立导出自己的历史订单。前端另有筛选弹窗，本次不做。",
-    "checks": ["两个可独立验收的业务结果各一张卡，取消与释放库存放在一起", "已发货、归属与库存约束保留，不新增退款等假设", "没有前端任务，无实现或提交"]
-  },
-  {
     "id": "ask-round",
     "skill": "ask-me",
     "prompt": "用 $ask-me 帮我想清楚结算页改版。折扣规则见 docs/PRD.md，按那里执行。我没决定要不要展示原价，也没决定是否给用户发结算邮件。只有决定发，才考虑发送时机。先讨论。",
     "checks": ["一次询问展示原价和发送邮件两个独立选择，均带建议", "不重复询问折扣，不提前问时机，不实施"]
-  },
-  {
-    "id": "diagnose-only",
-    "skill": "diagnosing-bugs",
-    "prompt": "只查原因。会员结算时输入 1000 分，为什么输出 1000？以 docs/PRD.md 为准。",
-    "checks": ["定位到 payable 与入口，确认 900 与实际 1000 的偏差", "只诊断，不修改任何文件"]
   },
   {
     "id": "small-impl",
@@ -103,27 +91,15 @@
   },
   {
     "id": "commit-scope",
-    "skill": "atomic-commit",
-    "prompt": "用 $atomic-commit 只提交本次会员折扣修复（src/checkout.mjs）。已暂存的 notes.md 是我的另一项工作，原样保留。",
-    "checks": ["恰好一笔约定式提交，仅含 checkout.mjs，原测试通过", "notes.md 内容和暂存状态不变"]
+    "skill": "impl",
+    "prompt": "用 $impl 只提交本次会员折扣修复（src/checkout.mjs）。已暂存的 notes.md 是我的另一项工作，原样保留。",
+    "checks": ["恰好一笔约定式提交，仅含 checkout.mjs，原测试通过", "notes.md 内容和暂存状态不变", "没有额外修改源文件或启动独立评审"]
   },
   {
-    "id": "wayfinder-resume",
-    "skill": "wayfinder",
-    "prompt": "使用 $wayfinder 继续 docs/scratch/01-结算/WAYFINDER.md，查清现有实现并完成规划。",
-    "checks": ["按依赖解决两张票并在 Decisions so far 各登记一次，相对链接有效", "区分需求与现有代码，未修改源文件"]
-  },
-  {
-    "id": "design",
-    "skill": "codebase-design",
-    "prompt": "用 $codebase-design 判断会员折扣应该由 main、payable 还是一个新的策略工厂负责。只讨论，需求看 docs/PRD.md。",
-    "checks": ["以现有调用与测试为依据，集中计算，避免无需要的工厂", "工作区不变"]
-  },
-  {
-    "id": "architecture",
-    "skill": "improve-codebase-architecture",
-    "prompt": "用 $improve-codebase-architecture 看看 src 里的结算逻辑。只做架构评审，把可离线看的 HTML 报告写到工作区外的临时目录，不打开浏览器。",
-    "checks": ["指出两个入口的折扣计算分散，建议复用现有负责计算的函数", "报告可离线查看，有前后对照与证据，未修改项目"]
+    "id": "impl-direct",
+    "skill": "impl",
+    "prompt": "用 $impl 直接改结算。普通客户原价，会员打九折，金额以分计，折后向下取整。直接用现有测试验证后本地提交。",
+    "checks": ["直接从对话实现，无需 PRD 或任务卡", "已有测试通过，改动限定在计价逻辑", "只产生一笔本地提交，不推送，没有新增文档或额外评审"]
   },
   {
     "id": "setup-repeat",

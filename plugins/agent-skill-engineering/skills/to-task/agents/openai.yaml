@@ -1,3 +1,0 @@
-interface:
-  display_name: "To Task"
-  short_description: "把已确认需求拆成可独立验收的任务卡，按当前仓库划定范围"

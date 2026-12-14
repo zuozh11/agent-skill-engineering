@@ -1,3 +1,0 @@
-interface:
-  display_name: "Codebase Design"
-  short_description: "从真实调用判断规则应由谁负责，比较接口和验证方式的取舍"

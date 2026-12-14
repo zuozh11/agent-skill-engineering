@@ -1,3 +1,0 @@
-interface:
-  display_name: "Atomic Commit"
-  short_description: "按业务目的组织本地 Git 提交，保留无关的工作区改动"

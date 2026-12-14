@@ -10,6 +10,7 @@ const [codex] = json(".agents/plugins/marketplace.json").plugins;
 const [claude] = json(".claude-plugin/marketplace.json").plugins;
 const plugin = codex.source.path;
 const skills = path.join(root, plugin, "skills");
+const expected = ["ask-me", "code-review", "impl", "setup-agent-skills", "to-api", "to-prd"];
 
 test("三个宿主指向同一个可独立安装的插件", () => {
   assert.equal(claude.source, plugin);
@@ -17,6 +18,7 @@ test("三个宿主指向同一个可独立安装的插件", () => {
   const manifests = ["codex", "claude", "grok"].map(host => json(`${plugin}/.${host}-plugin/plugin.json`));
   for (const manifest of manifests) {
     assert.equal(manifest.name, codex.name);
+    assert.equal(manifest.description, claude.description);
     assert.ok(manifest.version);
     assert.equal(manifest.version, manifests[0].version);
     assert.equal(manifest.skills ?? "./skills/", "./skills/");
@@ -24,17 +26,24 @@ test("三个宿主指向同一个可独立安装的插件", () => {
   assert.ok(!fs.existsSync(path.join(root, "skills")), "仓库只维护一份技能");
 });
 
+test("发行包与 README 只提供五个日常技能和一个初始化入口", () => {
+  const entries = fs.readdirSync(path.join(root, plugin), { recursive: true })
+    .filter(file => path.basename(file) === "SKILL.md").sort();
+  assert.deepEqual(entries, expected.map(name => path.join("skills", name, "SKILL.md")));
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  const published = Array.from(readme.matchAll(/\]\(plugins\/agent-skill-engineering\/skills\/([^/]+)\/SKILL\.md\)/g), m => m[1]);
+  assert.deepEqual(published.sort(), expected);
+  const cases = json("evals/skill-behavior/cases.json");
+  assert.deepEqual([...new Set(cases.map(c => c.skill).filter(s => s !== "project-knowledge"))].sort(), expected);
+});
+
 test("所有入口、资源与内部链接都能从独立插件访问", () => {
-  const names = fs.readdirSync(skills, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
-  assert.deepEqual(names, [
-    "ask-me", "atomic-commit", "code-review", "codebase-design", "diagnosing-bugs", "impl",
-    "improve-codebase-architecture", "setup-agent-skills", "to-api", "to-prd", "to-task", "wayfinder",
-  ]);
-  for (const name of names) {
+  for (const name of expected) {
     const text = fs.readFileSync(path.join(skills, name, "SKILL.md"), "utf8");
     assert.equal(text.match(/^name: (.+)$/m)?.[1], name);
     assert.match(text, /^description: \S.+$/m);
-    assert.ok(fs.existsSync(path.join(skills, name, "agents/openai.yaml")), name);
+    const ui = fs.readFileSync(path.join(skills, name, "agents/openai.yaml"), "utf8");
+    assert.equal(/allow_implicit_invocation:\s*false/.test(ui), name === "setup-agent-skills", name);
   }
   for (const file of fs.readdirSync(skills, { recursive: true })) {
     const full = path.join(skills, file);

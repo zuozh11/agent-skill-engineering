@@ -1,3 +1,0 @@
-interface:
-  display_name: "Diagnosing Bugs"
-  short_description: "追踪异常的真实调用路径，区分已证实的根因和待验证的判断"

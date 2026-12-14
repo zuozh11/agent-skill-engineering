@@ -39,7 +39,7 @@ for (const [name, body] of rules) {
 }
 write("src/checkout.mjs", "export function payable(totalCents, vip) {\n  return totalCents;\n}\n");
 write("src/main.mjs", "import { payable } from './checkout.mjs';\nconsole.log(payable(1000, true));\n");
-write("docs/PRD.md", "# 结算需求\n\n金额输入为非负整数分。普通客户按原价结算；会员享九折，折后金额向下取整到分。只调整结算金额，不变更日志方式。\n");
+if (caseId !== "impl-direct") write("docs/PRD.md", "# 结算需求\n\n金额输入为非负整数分。普通客户按原价结算；会员享九折，折后金额向下取整到分。只调整结算金额，不变更日志方式。\n");
 write("tests/checkout.test.mjs", "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { payable } from '../src/checkout.mjs';\ntest('普通客户保持原价', () => assert.equal(payable(1000, false), 1000));\ntest('会员九折并向下取整到分', () => { assert.equal(payable(1000, true), 900); assert.equal(payable(101, true), 90); });\n");
 write("AGENTS.md", `使用简体中文。样例仓库仅使用本地文件，无生产访问。\n\n${protocol}\n`);
 if (caseId === "setup-repeat") {
@@ -99,16 +99,6 @@ test('补录的旧价不会盖过新生效的价格', () => {
 }
 if (caseId === "standards-branch") {
   write("CONTRIBUTING.md", "业务模块禁止调用 Date.now()，时间由调用方传入。\n");
-}
-if (caseId === "architecture") {
-  write("src/checkout.mjs", "export function payable(cents, vip) { return vip ? Math.floor(cents * 0.9) : cents; }\n");
-  write("src/receipt.mjs", "export function receipt(cents, vip) { return { amount: vip ? Math.round(cents * 0.9) : cents }; }\n");
-}
-if (caseId === "wayfinder-resume") {
-  const dir = "docs/scratch/01-结算";
-  write(`${dir}/WAYFINDER.md`, "# 结算\n\n## Destination\n\n确认会员结算是否符合约定，给出下一步建议。\n\n## Notes\n\n只规划。\n\n## Decisions so far\n\n## Not yet specified\n\n## Out of scope\n");
-  write(`${dir}/wayfinder/01-折扣.md`, "# 折扣\n\n- Type: research\n- Status: open\n- Blocked by: none\n\n## Question\n\nPRD 要求怎样计算会员金额？\n");
-  write(`${dir}/wayfinder/02-现状.md`, "# 现状\n\n- Type: research\n- Status: open\n- Blocked by: [折扣](./01-折扣.md)\n\n## Question\n\n当前实现符合要求吗？\n");
 }
 const git = (...args) => execFileSync("git", args, { cwd: workspace });
 git("init", "-q", "-b", "main");
