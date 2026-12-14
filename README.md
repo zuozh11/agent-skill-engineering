@@ -64,7 +64,9 @@ grok plugin enable agent-skill-engineering
 
 ## 项目约定按需接入
 
-在目标项目运行一次 `setup-agent-skills`。普通开发按需读相关规则，完整规范评审仍逐条检查。指令放在项目的 `AGENTS.md` 和 `CLAUDE.md`，无需 Hook。已有项目升级插件后再运行一次这个技能，更新项目指令和脚本，清理旧版的项目知识 Hook，保留其他配置。
+在目标项目运行一次 `setup-agent-skills`，把一段 Markdown 写入 `AGENTS.md` 和 `CLAUDE.md`。普通开发按文件名选读相关规则，完整规范评审逐条读原文。项目知识不依赖 Node、脚本或 Hook。
+
+从旧版升级时，再运行一次这个技能。它会解除旧版的项目知识 Hook，移除不再使用的加载器、转发入口和格式模板，保留项目定制、已有术语和规则。
 
 **提炼自动，写入由你决定。** 比如你纠正了“最新价”按哪一天算，Agent 会先完成任务，再对照旧规则给出编号、理由和拟写原文。回复“只把第 1 条写入 RULE”即可。只说“继续”、不回复或拒绝，规则文件都不动。临时条件和已有约定不会反复询问。
 
@@ -73,6 +75,6 @@ grok plugin enable agent-skill-engineering
 
 ## 维护
 
-三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。直接修改其中的技能，无需同步副本。运行 `node --test tests/*.test.mjs` 检查分发和项目知识，再用[行为样例](evals/skill-behavior/README.md)检查实际交付。
+三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。维护者可用 `node --test tests/*.test.mjs` 检查安装包和内部链接，用[行为样例](evals/skill-behavior/README.md)核对实际交付。测试工具不随插件分发。
 
 基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。采用 [MIT 许可](LICENSE)。

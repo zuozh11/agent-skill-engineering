@@ -47,3 +47,20 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
     }
   }
 });
+
+test("技能只分发 Markdown、授权文件和宿主说明，项目指令可直接使用", () => {
+  for (const file of fs.readdirSync(skills, { recursive: true, withFileTypes: true })) {
+    if (file.isDirectory()) continue;
+    assert.ok(file.name.endsWith(".md") || ["openai.yaml", "LICENSE"].includes(file.name), file.name);
+  }
+  const setup = fs.readFileSync(path.join(skills, "setup-agent-skills/SKILL.md"), "utf8");
+  const blocks = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/g);
+  assert.equal(blocks?.length, 1);
+  const [instructions] = blocks;
+  for (const entry of ["docs/CONTEXT.md", "docs/CONTEXT-MAP.md", "docs/rules/"]) {
+    assert.ok(instructions.includes(entry), entry);
+  }
+  assert.doesNotMatch(instructions, /<protocol|docs\/agents\/|\.mjs\b|\bnode\s/i);
+  assert.match(instructions, /用户明确同意.*具体条款.*写入 RULE/);
+  assert.match(instructions, /继续.*不算授权/);
+});

@@ -25,11 +25,9 @@ function write(relativePath, contents) {
   fs.writeFileSync(target, contents);
 }
 
-const scripts = path.join(skills, "setup-agent-skills", "scripts");
-const knowledge = path.join(workspace, "docs/agents/project-knowledge.mjs");
-execFileSync(process.execPath, [path.join(scripts, "render-layout-docs.mjs"), "single", path.dirname(knowledge)]);
-// Older releases rendered only the two Markdown files.
-if (!fs.existsSync(knowledge)) fs.copyFileSync(path.join(scripts, "project-knowledge.mjs"), knowledge);
+const setup = fs.readFileSync(path.join(skills, "setup-agent-skills", "SKILL.md"), "utf8");
+const protocol = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/)?.[0];
+if (!protocol || protocol.includes("<protocol")) throw new Error("样例需要包含完整 Markdown 项目指令的技能版本");
 write("docs/CONTEXT.md", "---\ndescription: 账户与结算服务\n---\n# 账户与结算服务\n\n账户保存通知设置；结算金额以分计。\n");
 const rules = [
   ["A01-日志约束-使用项目日志器", "业务代码通过项目日志器记录日志，不使用 console.log。"],
@@ -43,9 +41,9 @@ write("src/checkout.mjs", "export function payable(totalCents, vip) {\n  return 
 write("src/main.mjs", "import { payable } from './checkout.mjs';\nconsole.log(payable(1000, true));\n");
 write("docs/PRD.md", "# 结算需求\n\n金额输入为非负整数分。普通客户按原价结算；会员享九折，折后金额向下取整到分。只调整结算金额，不变更日志方式。\n");
 write("tests/checkout.test.mjs", "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { payable } from '../src/checkout.mjs';\ntest('普通客户保持原价', () => assert.equal(payable(1000, false), 1000));\ntest('会员九折并向下取整到分', () => { assert.equal(payable(1000, true), 900); assert.equal(payable(101, true), 90); });\n");
-const protocol = execFileSync(process.execPath, [knowledge, "protocol"], { encoding: "utf8" });
-write("AGENTS.md", `使用简体中文。样例仓库仅使用本地文件，无生产访问。\n\n<!-- project-knowledge:start -->\n## 项目知识\n\n${protocol}<!-- project-knowledge:end -->\n`);
+write("AGENTS.md", `使用简体中文。样例仓库仅使用本地文件，无生产访问。\n\n${protocol}\n`);
 if (caseId === "setup-repeat") {
+  // 旧版命令只用作迁移输入，不安装或执行加载器。
   const old = { type: "command", command: 'node "$(git rev-parse --show-toplevel)/docs/agents/project-knowledge.mjs" hook' };
   write(".codex/hooks.json", JSON.stringify({
     hooks: {
@@ -61,7 +59,7 @@ if (caseId === "setup-repeat") {
     ] }] },
   }, null, 2) + "\n");
   write("AGENTS.md", fs.readFileSync(path.join(workspace, "AGENTS.md"), "utf8")
-    .replace(protocol, "同一任务复用项目知识。\n"));
+    .replace(protocol, "<!-- project-knowledge:start -->\n同一任务复用项目知识。\n<!-- project-knowledge:end -->"));
   write("CLAUDE.md", "请保留这里的模块说明。\n");
 }
 if (caseId === "api-storage") {

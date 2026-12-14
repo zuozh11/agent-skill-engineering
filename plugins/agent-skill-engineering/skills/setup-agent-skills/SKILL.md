@@ -1,41 +1,31 @@
 ---
 name: setup-agent-skills
-description: 在目标仓库安装或升级项目知识，让 Agent 按需读取约定，主动提出候选 RULE，等用户确认后再写入。
+description: 用 Markdown 让后续会话按需读取项目约定，主动提炼 RULE，等用户确认具体条款后再写入。
 ---
 
-# 让项目约定在下次会话仍然可用
+# 接入项目知识
 
-从项目 Git 根开始。若外层 `docs/CONTEXT-MAP.md` 已登记当前子项目，在地图所在项目维护。先看项目指令、知识文件和未提交改动。只更新本技能负责的部分，保留项目定制、链接和暂存状态。
+先找项目根。上层 `docs/CONTEXT-MAP.md` 已登记当前子仓库时沿用上层。保留现有术语、规则、项目定制和暂存状态。只维护 Markdown，不安装脚本、Hook 或额外的格式说明。
 
-## 生成项目指令
+## 项目指令
 
-沿用已有布局。新项目通常用 `docs/CONTEXT.md`，多个独立领域才用 `docs/CONTEXT-MAP.md` 和各领域根下的 `CONTEXT.md`。两个入口并存或归属不清时先解决冲突。
-
-在项目临时副本的根目录运行，布局参数二选一。
-
-```sh
-node <本技能目录>/scripts/render-layout-docs.mjs <single|multiple> docs/agents
-node docs/agents/project-knowledge.mjs protocol
-```
-
-第一条生成[术语格式](./context-format.md)、[规则格式](./rules-format.md)和[知识脚本](./scripts/project-knowledge.mjs)。合并项目定制。第二条的输出原样放在根 `AGENTS.md` 和 `CLAUDE.md` 的标记块内。已有块原位更新，缺失才追加，保留块外内容。指向同一真实文件时只改一次。
+把下面这段放进根 `AGENTS.md` 和 `CLAUDE.md`。已有标记块原位替换，缺失才追加，块外内容不动。两者指向同一文件时只改一次。已有本地覆盖文件时核对实际生效的指令，消除重复或冲突。
 
 ```md
 <!-- project-knowledge:start -->
 ## 项目知识
 
-<protocol 输出>
+按任务直接读 Markdown。术语见 `docs/CONTEXT.md`，多领域项目从 `docs/CONTEXT-MAP.md` 进入相关领域。按 `docs/rules/` 的文件名选择相关规则，读完正文及必要引用。完整规范评审逐条读取。子仓库已列入上层地图时，规则沿用地图所在项目的目录。
+
+交付前回看用户纠正、明确的例外、长期取舍和查证过的隐含约束。对照现有 RULE，跳过一次性要求、仅凭代码猜测的做法和已有约定。先完成任务。只有新增或冲突才在答复末尾列一次编号候选，写清依据、适用范围、与旧条款的差异和拟写原文，问用户同意写入哪几条。
+
+只有用户明确同意把具体条款写入 RULE 才修改对应文件。确认业务方案、允许改代码或让你继续都不算授权。未答或拒绝就搁置。写入时沿用现有格式，核对编号、引用和最终正文。
 <!-- project-knowledge:end -->
 ```
 
-## 从旧版升级
+## 升级与核对
 
-不安装 Hook。检查已有的 `.codex/hooks.json`、`.codex/config.toml` 和 `.claude/settings.json`。移除旧版在 `UserPromptSubmit`、`SessionStart`（compact）和 `SubagentStart` 中调用 `node …/docs/agents/project-knowledge.mjs hook` 的处理器，包括分开传入的 `args`。保留同组其他命令、顺序和设置。TOML 只处理 `# project-knowledge:start` 到 `# project-knowledge:end` 内的自有内容。不要改用户级配置。
-
-先解除旧调用，再替换脚本。配置损坏或旧调用归属不清时，保留相关配置和原脚本，说明冲突。安装和升级不授权修改 RULE，旧规则需要修复时先提出具体改法。
-
-## 验证与应用
-
-在候选根运行 `node docs/agents/project-knowledge.mjs` 的 `validate-context`、`validate-rules`，用 `scope` 选真实参数试一次 `load`，核实术语、规则及引用。用 `maintain` 核对格式文档。
-
-通过后备份受影响的原文件，仅应用差异，失败恢复本次写入。确认指令块各一份，旧调用已清除，重复运行无变化。报告改动、验证结果和未解决的冲突。
+- 老项目先解除旧版项目知识 Hook。仅清除项目级 Codex、Claude 配置中调用旧知识加载器的处理器，兼顾独立参数和同组其他命令。只处理属于本插件的设置，保留用户的其他 Hook。
+- 核对旧 `docs/agents/` 下的文件和子仓库转发入口。只移除确认属于旧版且已解除引用的脚本和模板。保留定制资料。遇到损坏的配置或来源不明的调用，保留受影响文件并说明。
+- 新项目有实际术语时再建单领域文档或多领域地图。有用户确认的规则才建规则文件，按场景和含义命名。已有编号保持稳定，不因缺号批量改名。
+- 从实际工作目录试读一个相关术语和一条规则，核对地图链接与引用。没有内容时留空。检查重复运行不会产生额外改动，升级本身不授权修改 RULE。

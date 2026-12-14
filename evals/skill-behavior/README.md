@@ -1,6 +1,6 @@
 # 技能行为样例
 
-这些样例检查实际交付、提问、加载范围与授权使用；脚本单元测试不能代替它们。`cases.json` 保存请求与人工判据，`prepare.mjs` 将指定版本的技能和原始样例复制到新的临时 Git 仓库，不改当前工作区、不安装插件、不调用模型 API。
+`cases.json` 保存请求与人工判据。维护者可用 `prepare.mjs` 生成临时 Git 仓库，检查交付、提问、阅读范围与授权。它直接复用技能里的 Markdown 指令，不向项目安装知识脚本。用于对比的技能版本也需要提供完整指令块。
 
 ```bash
 node evals/skill-behavior/prepare.mjs repair-complete
@@ -16,5 +16,3 @@ node evals/skill-behavior/prepare.mjs standards-all /tmp/baseline/skills
 评估 `to-prd` 和 `to-api` 时，另请没参加讨论的人只看成稿，复述用户做什么、系统怎样处理、失败后保留什么。涉及数据库时，请指出改哪张表、哪几条记录一起生效、旧数据是否要处理。读者需要回原对话找答案的地方，就是文档的缺口。
 
 评估自动提炼时，首次请求不提示要维护规则。`rule-proposal` 按判据继续两轮，每轮都查工作区和暂存区，特别留意未跟踪的草稿。`rule-implicit` 检查能否从故障证据提炼可执行的约定，`rule-correction` 检查旧规则冲突，`rule-covered` 检查重复提醒，`knowledge-authorized` 检查已有明确授权时能否直接执行。
-
-历史记录见 [2026-09-14 行为冒烟](./2026-09-14.md)。
