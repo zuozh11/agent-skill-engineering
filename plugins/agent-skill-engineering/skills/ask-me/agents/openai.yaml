@@ -1,3 +1,3 @@
 interface:
   display_name: "Ask Me"
-  short_description: "分轮追问关键取舍，直到足以支持下一步"
+  short_description: "分轮确认会改变结果的关键选择，最后展示决策之间的依赖"

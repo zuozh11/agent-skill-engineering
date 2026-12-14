@@ -1,5 +1,5 @@
 interface:
   display_name: "Wayfinder"
-  short_description: "把大型模糊事项规划为本地决策地图"
+  short_description: "把跨会话的复杂事项整理为本地决策地图，持续解决可推进的问题"
 policy:
   allow_implicit_invocation: false

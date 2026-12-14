@@ -1,805 +1,361 @@
 #!/usr/bin/env node
-
 import fs from "node:fs";
 import path from "node:path";
-import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const SCRIPT_PATH = fs.realpathSync(fileURLToPath(import.meta.url));
-const AGENTS_DIR = path.dirname(SCRIPT_PATH);
-const ROOT = path.resolve(AGENTS_DIR, "..", "..");
-const DOCS_DIR = path.join(ROOT, "docs");
-const RULES_DIR = path.join(DOCS_DIR, "rules");
-const RULE_FILE_PATTERN = /^([A-Z]+)([0-9]{2})-([^-]+)-(.+)\.md$/;
+const agents = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+const root = path.resolve(agents, "../..");
+const cli = "node docs/agents/project-knowledge.mjs";
+const compare = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+const exists = file => !!fs.lstatSync(path.join(root, file), { throwIfNoEntry: false });
 
-class KnowledgeError extends Error {
-  constructor(messages) {
-    super(messages.join("\n"));
-    this.messages = messages;
-  }
+function fail(message) {
+  throw new Error(message);
 }
 
-function compareUtf8(left, right) {
-  return Buffer.compare(Buffer.from(left, "utf8"), Buffer.from(right, "utf8"));
-}
-
-function relativeToRoot(absolutePath) {
-  return path.relative(ROOT, absolutePath).split(path.sep).join("/");
-}
-
-function isInside(parent, child) {
-  const relative = path.relative(parent, child);
-  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== "..");
-}
-
-function resolveExistingFile(declaredPath, boundary, label, errors) {
-  let realPath;
-  try {
-    if (!fs.statSync(declaredPath).isFile()) {
-      errors.push(`${label}：不是普通文件`);
-      return null;
+// Paths in maps and references are relative to the declaring document.
+// Use one canonical key for boundary checks, deduplication and output.
+function resolveFile(file, label = file) {
+  const absolute = path.resolve(root, file);
+  function check(target) {
+    const relative = path.relative(root, target);
+    if (path.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + path.sep)) {
+      fail(`${label}：路径逃出项目根目录`);
     }
-    realPath = fs.realpathSync(declaredPath);
+    return relative.split(path.sep).join("/");
+  }
+  check(absolute);
+  let real;
+  try {
+    real = fs.realpathSync(absolute);
   } catch (error) {
-    errors.push(`${label}：${error.code === "ENOENT" ? "文件不存在" : error.message}`);
-    return null;
+    fail(`${label}：${error.code === "ENOENT" ? "文件不存在" : error.message}`);
   }
-
-  const realBoundary = fs.existsSync(boundary) ? fs.realpathSync(boundary) : path.resolve(boundary);
-  if (!isInside(realBoundary, realPath)) {
-    errors.push(`${label}：规范路径逃出 ${relativeToRoot(boundary)}`);
-    return null;
-  }
-  return realPath;
+  return check(real);
 }
 
-function splitFrontmatter(raw, fileLabel, errors) {
-  const normalized = raw.replaceAll("\r\n", "\n");
-  if (!normalized.startsWith("---\n")) {
-    return { body: normalized, lines: null };
-  }
-  const end = normalized.indexOf("\n---\n", 4);
-  if (end < 0) {
-    errors.push(`${fileLabel}：Frontmatter 缺少结束分隔符`);
-    return { body: normalized, lines: [] };
-  }
-  return {
-    body: normalized.slice(end + 5),
-    lines: normalized.slice(4, end).split("\n"),
-  };
+function read(file) {
+  const full = path.join(root, file);
+  if (!fs.statSync(full).isFile()) fail(`${file}：不是普通文件`);
+  const raw = fs.readFileSync(full, "utf8");
+  const text = raw.replaceAll("\r\n", "\n");
+  const match = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
+  if (text.startsWith("---\n") && !match) fail(`${file}：Frontmatter 缺少结束分隔符`);
+  const body = match ? text.slice(match[0].length) : text;
+  const title = body.match(/^#[ \t]+(.+)$/m)?.[1].trim();
+  const content = body.replace(/^#[ \t]+.+$/m, "").replace(/^\n+|\n+$/g, "");
+  return { file, raw, meta: match?.[1] ?? null, title, content };
 }
 
-function parseContextDescription(raw, fileLabel, errors) {
-  const { lines } = splitFrontmatter(raw, fileLabel, errors);
-  if (!lines) {
-    errors.push(`${fileLabel}：缺少 description Frontmatter`);
-    return null;
-  }
-  if (lines.length !== 1 || !lines[0].startsWith("description:")) {
-    errors.push(`${fileLabel}：Frontmatter 只接受单行 description`);
-    return null;
-  }
-  const description = lines[0].slice("description:".length).trim();
+function readContext(file) {
+  const doc = read(file);
+  const description = /^description:[ \t]*([^\n]+)$/.exec(doc.meta)?.[1].trim();
   if (!description || /^[\[\]{|}>&*!"']/.test(description) || description.includes(" #")) {
-    errors.push(`${fileLabel}：description 必须是非空单行普通文本`);
-    return null;
+    fail(`${file}：description 必须是非空单行普通文本`);
   }
-  return description;
+  return { ...doc, description };
 }
 
-function parseReferences(raw, fileLabel, errors, required = false) {
-  const { lines } = splitFrontmatter(raw, fileLabel, errors);
-  if (!lines) {
-    if (required) errors.push(`${fileLabel}：RULE 必须提供 references Frontmatter`);
-    return [];
-  }
-  if (lines.length === 1 && lines[0] === "references: []") {
-    return [];
-  }
-  if (lines[0] !== "references:" || lines.length < 2) {
-    errors.push(`${fileLabel}：Frontmatter 只接受 references 列表；无引用时使用 references: []`);
-    return [];
-  }
-
-  const references = [];
-  for (const line of lines.slice(1)) {
-    const match = /^  - (.+\.md)$/.exec(line);
-    if (!match) {
-      errors.push(`${fileLabel}：references 必须使用“  - 相对路径.md”`);
-      continue;
-    }
-    const reference = match[1];
-    if (path.isAbsolute(reference) || /^(?:[a-z]+:|#)/i.test(reference) || /[\\?#*]/.test(reference)) {
-      errors.push(`${fileLabel}：references 必须是使用 / 分隔的 Markdown 相对路径：${reference}`);
-      continue;
-    }
-    references.push(reference);
-  }
-  if (new Set(references).size !== references.length) {
-    errors.push(`${fileLabel}：references 存在重复项`);
-  }
-  const sorted = [...references].sort(compareUtf8);
-  if (references.some((value, index) => value !== sorted[index])) {
-    errors.push(`${fileLabel}：references 必须按相对路径字节序排列`);
-  }
-  return references;
+function markdownPath(value) {
+  return value.endsWith(".md") && !/^(?:[a-z]+:|\/)|[\\?#*\0]/i.test(value);
 }
 
-function validateRuleBody(raw, fileLabel, errors) {
-  const normalized = raw.replaceAll("\r\n", "\n");
-  const frontmatterEnd = normalized.startsWith("---\n") ? normalized.indexOf("\n---\n", 4) : -1;
-  const body = frontmatterEnd >= 0 ? normalized.slice(frontmatterEnd + 5) : normalized;
-  const lines = body.split("\n");
-  const headings = lines.filter((line) => /^(#{1,6})\s+\S/.test(line));
-  if (headings.length > 1 || (headings.length === 1 && !/^#\s+\S/.test(headings[0]))) {
-    errors.push(`${fileLabel}：RULE 正文只允许一个一级标题，不得包含多章节`);
+function readLayout() {
+  const single = "docs/CONTEXT.md";
+  const map = "docs/CONTEXT-MAP.md";
+  if (!exists(map)) {
+    if (!exists(single)) return null;
+    return { mode: "single", fixed: readContext(resolveFile(single)), contexts: [] };
   }
+  if (exists(single)) fail(`${single} 与 ${map} 不能同时存在`);
 
-  const contentLines = lines.filter((line) => !/^#{1,6}\s+/.test(line) && line.trim());
-  if (contentLines.length === 0) {
-    errors.push(`${fileLabel}：RULE 正文不能为空`);
+  const fixed = read(resolveFile(map));
+  const lines = fixed.content.split("\n");
+  const start = lines.indexOf("## Contexts");
+  if (start < 0 || lines.lastIndexOf("## Contexts") !== start) {
+    fail(`${map}：必须且只能包含一个“## Contexts”`);
   }
+  const names = new Set();
+  const contexts = [];
+  let end = start + 1;
+  for (; end < lines.length && !lines[end].startsWith("## "); end++) {
+    const line = lines[end];
+    if (!line) continue;
+    const link = /^- \[([^\]]+)\]\(([^)]+)\)$/.exec(line);
+    if (!link || !markdownPath(link[2]) || path.basename(link[2]) !== "CONTEXT.md") {
+      fail(`${map}：Contexts 只接受指向 CONTEXT.md 的相对链接：${line}`);
+    }
+    const [, name, target] = link;
+    const file = resolveFile(path.join(path.dirname(fixed.file), target), `${map}：${target}`);
+    if (names.has(name) || contexts.some(doc => doc.file === file)) {
+      fail(`${map}：Context 名称或路径重复：${line}`);
+    }
+    names.add(name);
+    contexts.push(readContext(file));
+  }
+  lines.splice(start, end - start);
+  fixed.content = lines.join("\n").replace(/^\n+|\n+$/g, "");
+  return { mode: "multiple", fixed, contexts };
 }
 
-function resolveReference(source, reference, errors) {
-  const declaredPath = path.resolve(path.dirname(source.absolutePath), reference);
-  const label = `${source.path}：references 目标 ${reference}`;
-  if (!isInside(ROOT, declaredPath)) {
-    errors.push(`${label}：路径逃出项目根目录`);
-    return null;
+function references(doc) {
+  if (doc.meta === null && !doc.ruleId) return [];
+  if (doc.meta === null) fail(`${doc.file}：RULE 必须提供 references Frontmatter`);
+  if (doc.meta === "references: []") return [];
+  const [key, ...lines] = doc.meta.split("\n");
+  if (key !== "references:" || !lines.length) fail(`${doc.file}：需要 references 列表或 references: []`);
+  const targets = new Set();
+  let previous;
+  for (const line of lines) {
+    const ref = /^  - (.+)$/.exec(line)?.[1];
+    const label = `${doc.file}：references 目标 ${ref ?? line}`;
+    if (!ref || !markdownPath(ref)) fail(`${label} 必须使用相对 Markdown 路径`);
+    const file = resolveFile(path.join(path.dirname(doc.file), ref), label);
+    if (targets.has(file)) fail(`${label} 重复`);
+    if (previous && compare(previous, ref) > 0) fail(`${label} 未按相对路径字节序排列`);
+    previous = ref;
+    targets.add(file);
   }
-  return resolveExistingFile(declaredPath, ROOT, label, errors);
+  return [...targets];
 }
 
-function detectLayout(errors) {
-  const singlePath = path.join(DOCS_DIR, "CONTEXT.md");
-  const mapPath = path.join(DOCS_DIR, "CONTEXT-MAP.md");
-  const single = fs.existsSync(singlePath);
-  const multiple = fs.existsSync(mapPath);
-  if (single && multiple) {
-    errors.push("docs/CONTEXT.md 与 docs/CONTEXT-MAP.md 不能同时存在");
+// Older projects used one flat sequence (01-主题.md). Keep their IDs and
+// group them only in the index. New scene codes are always uppercase.
+const legacyScene = "legacy";
+
+function ruleInfo(name, label) {
+  const named = /^(([A-Z]+)\d{2})-([^-]+)-(.+)\.md$/.exec(name);
+  if (named) {
+    const [, ruleId, sceneId, sceneName, ruleName] = named;
+    return { ruleId, sceneId, sceneName, ruleName };
   }
-  if (!single && !multiple) {
-    return { adopted: false };
-  }
-  return multiple
-    ? { adopted: true, mode: "multiple", fixedPath: mapPath }
-    : { adopted: true, mode: "single", fixedPath: singlePath };
+  const flat = /^(?!00)(\d{2})-(.+)\.md$/.exec(name);
+  if (flat) return { ruleId: flat[1], sceneId: legacyScene, sceneName: "旧版规则", ruleName: flat[2] };
+  fail(`${label}：文件名不符合“ruleId-sceneName-ruleName.md”`);
 }
 
-function parseContextMap(mapPath, errors) {
-  const label = relativeToRoot(mapPath);
-  const raw = fs.readFileSync(mapPath, "utf8").replaceAll("\r\n", "\n");
-  const lines = raw.split("\n");
-  const headings = lines.flatMap((line, index) => (line === "## Contexts" ? [index] : []));
-  if (headings.length !== 1) {
-    errors.push(`${label}：必须且只能包含一个“## Contexts”`);
-    return [];
-  }
-
-  const entries = [];
-  const texts = new Set();
-  const realPaths = new Set();
-  for (let index = headings[0] + 1; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (line.startsWith("## ")) break;
-    if (line === "") continue;
-    const match = /^- \[([^\]]+)\]\(([^)]+)\)$/.exec(line);
-    if (!match) {
-      errors.push(`${label}:${index + 1}：Contexts 只接受普通 Markdown 链接列表`);
-      continue;
-    }
-    const [, text, target] = match;
-    if (texts.has(text)) errors.push(`${label}:${index + 1}：Context 链接文本重复`);
-    texts.add(text);
-    if (path.isAbsolute(target) || /^(?:[a-z]+:|#)/i.test(target) || /[?#*]/.test(target) || path.basename(target) !== "CONTEXT.md") {
-      errors.push(`${label}:${index + 1}：Context 必须是指向 CONTEXT.md 的相对文件路径`);
-      continue;
-    }
-    const declaredPath = path.resolve(path.dirname(mapPath), target);
-    const realPath = resolveExistingFile(declaredPath, ROOT, `${label}:${index + 1}`, errors);
-    if (!realPath) continue;
-    if (realPaths.has(realPath)) {
-      errors.push(`${label}:${index + 1}：Context 规范路径重复`);
-      continue;
-    }
-    realPaths.add(realPath);
-    entries.push({ path: relativeToRoot(realPath), realPath });
-  }
-  return entries;
-}
-
-function parseRules(errors) {
-  if (!fs.existsSync(RULES_DIR)) return { rules: [], documents: new Map() };
-  let files;
-  try {
-    files = fs.readdirSync(RULES_DIR, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort(compareUtf8);
-  } catch (error) {
-    errors.push(`docs/rules：${error.message}`);
-    return { rules: [], documents: new Map() };
-  }
-
-  const rules = [];
-  const encodings = new Set();
-  const codeToName = new Map();
-  const nameToCode = new Map();
-  for (const filename of files) {
-    const label = `docs/rules/${filename}`;
-    const match = RULE_FILE_PATTERN.exec(filename);
-    if (!match) {
-      errors.push(`${label}：文件名不符合“ruleId-sceneName-ruleName.md”`);
-      continue;
-    }
-    const [, code, number, sceneName, ruleName] = match;
-    const encoding = `${code}${number}`;
-    if (encodings.has(encoding)) errors.push(`${label}：ruleId ${encoding} 重复`);
-    encodings.add(encoding);
-    if (codeToName.has(code) && codeToName.get(code) !== sceneName) {
-      errors.push(`${label}：sceneId ${code} 对应了多个 sceneName`);
-    }
-    if (nameToCode.has(sceneName) && nameToCode.get(sceneName) !== code) {
-      errors.push(`${label}：sceneName ${sceneName} 对应了多个 sceneId`);
-    }
-    codeToName.set(code, sceneName);
-    nameToCode.set(sceneName, code);
-    const absolutePath = path.join(RULES_DIR, filename);
-    const raw = fs.readFileSync(absolutePath, "utf8");
-    validateRuleBody(raw, label, errors);
-    const title = withoutFirstH1(raw).title ?? ruleName;
-    rules.push({
-      code,
-      number: Number(number),
-      id: encoding,
-      sceneName,
-      ruleName,
-      title,
-      filename,
-      path: label,
-      absolutePath,
-      raw,
-      declaredReferences: parseReferences(raw, label, errors, true),
-    });
-  }
-
-  const numbersByScene = new Map();
-  for (const rule of rules) {
-    if (!numbersByScene.has(rule.code)) numbersByScene.set(rule.code, []);
-    numbersByScene.get(rule.code).push(rule.number);
-  }
-  for (const [code, numbers] of numbersByScene) {
-    const sorted = [...numbers].sort((left, right) => left - right);
-    if (sorted.some((number, index) => number !== index + 1)) {
-      errors.push(`RULE sceneId ${code} 的 ruleId 编号必须从 01 连续，当前为 ${sorted.map((number) => String(number).padStart(2, "0")).join("、")}`);
-    }
-  }
-
-  const documents = new Map(rules.map((rule) => [fs.realpathSync(rule.absolutePath), {
-    kind: "rule",
-    rule,
-    path: rule.path,
-    absolutePath: fs.realpathSync(rule.absolutePath),
-    raw: rule.raw,
-    declaredReferences: rule.declaredReferences,
-    references: [],
-  }]));
-
-  function visit(document) {
-    if (document.resolved) return;
-    document.resolved = true;
-    const targets = new Set();
-    for (const reference of document.declaredReferences) {
-      const realPath = resolveReference(document, reference, errors);
-      if (!realPath) continue;
-      if (targets.has(realPath)) {
-        errors.push(`${document.path}：references 规范路径重复：${reference}`);
-        continue;
+function readRules() {
+  const scenes = new Map();
+  const documents = new Map();
+  const cycles = [];
+  const dir = "docs/rules";
+  if (exists(dir)) {
+    const folder = resolveFile(dir);
+    for (const name of fs.readdirSync(path.join(root, folder)).sort(compare)) {
+      if (!name.endsWith(".md")) continue;
+      const label = `${dir}/${name}`;
+      const { ruleId, sceneId, sceneName, ruleName } = ruleInfo(name, label);
+      if (!scenes.has(sceneId)) {
+        if ([...scenes.values()].some(s => s.sceneName === sceneName)) {
+          fail(`${label}：sceneName ${sceneName} 对应了多个 sceneId`);
+        }
+        scenes.set(sceneId, { sceneId, sceneName, rules: [] });
       }
-      targets.add(realPath);
-      let target = documents.get(realPath);
-      if (!target) {
-        const targetPath = relativeToRoot(realPath);
-        const raw = fs.readFileSync(realPath, "utf8");
-        target = {
-          kind: "reference",
-          path: targetPath,
-          absolutePath: realPath,
-          raw,
-          declaredReferences: parseReferences(raw, targetPath, errors),
-          references: [],
-        };
-        documents.set(realPath, target);
+      const scene = scenes.get(sceneId);
+      if (scene.sceneName !== sceneName) fail(`${label}：sceneId ${sceneId} 对应了多个 sceneName`);
+      if (scene.rules.some(r => r.ruleId === ruleId)) fail(`${label}：ruleId ${ruleId} 重复`);
+      const file = resolveFile(label);
+      if (documents.has(file)) fail(`${label}：RULE 规范路径重复`);
+      const doc = read(file);
+      if (sceneId === legacyScene) {
+        if (doc.meta === null) doc.refs = [];
+      } else if (/^#{1,6}[ \t]+\S/m.test(doc.content)) {
+        fail(`${label}：RULE 只允许一个一级标题，不得包含多章节`);
       }
-      document.references.push(realPath);
-      visit(target);
+      if (!doc.content.trim()) fail(`${label}：RULE 正文不能为空`);
+      const rule = { ...doc, ruleId, ruleName, sceneId, title: doc.title || ruleName };
+      documents.set(file, rule);
+      scene.rules.push(rule);
+    }
+  }
+  for (const { sceneId, rules } of scenes.values()) {
+    if (sceneId === legacyScene) continue;
+    const numbers = rules.map(r => r.ruleId.slice(-2));
+    if (numbers.some((n, i) => Number(n) !== i + 1)) {
+      fail(`RULE sceneId ${sceneId} 的 ruleId 编号必须从 01 连续，当前为 ${numbers.join("、")}`);
     }
   }
 
-  for (const document of documents.values()) visit(document);
-  return { rules, documents };
-}
-
-function findCycles(documents) {
-  const state = new Map();
-  const stack = [];
-  const cycles = new Set();
-
-  function visit(realPath) {
-    if (state.get(realPath) === 2) return;
-    if (state.get(realPath) === 1) {
-      const start = stack.indexOf(realPath);
-      cycles.add([...stack.slice(start), realPath].map((item) => documents.get(item).path).join(" -> "));
+  // Register every RULE before following links so a forward reference keeps its identity.
+  const stack = new Set();
+  function visit(file) {
+    if (stack.has(file)) {
+      const trail = [...stack];
+      cycles.push([...trail.slice(trail.indexOf(file)), file].join(" -> "));
       return;
     }
-    state.set(realPath, 1);
-    stack.push(realPath);
-    for (const reference of documents.get(realPath)?.references ?? []) visit(reference);
-    stack.pop();
-    state.set(realPath, 2);
+    if (!documents.has(file)) documents.set(file, read(file));
+    const doc = documents.get(file);
+    if (doc.refs) return;
+    stack.add(file);
+    doc.refs = references(doc);
+    for (const ref of doc.refs) visit(ref);
+    stack.delete(file);
   }
-
-  for (const realPath of documents.keys()) visit(realPath);
-  return [...cycles].sort(compareUtf8);
+  for (const file of documents.keys()) visit(file);
+  return { scenes, documents, cycles };
 }
 
-function buildKnowledge() {
-  const contextErrors = [];
-  const ruleErrors = [];
-  const layout = detectLayout(contextErrors);
-  const { rules, documents } = parseRules(ruleErrors);
-  if (!layout.adopted) {
-    return { adopted: false, contextErrors, ruleErrors, rules, documents, cycles: findCycles(documents) };
+function scope(layout, scenes) {
+  const result = { context_mode: layout.mode };
+  if (layout.mode === "multiple") {
+    result.context_options = layout.contexts.map(({ file, description }) => ({ path: file, description }));
   }
-
-  const fixedRealPath = resolveExistingFile(layout.fixedPath, ROOT, relativeToRoot(layout.fixedPath), contextErrors);
-  let contexts = [];
-  let fixedDescription = null;
-  if (layout.mode === "single" && fixedRealPath) {
-    fixedDescription = parseContextDescription(fs.readFileSync(fixedRealPath, "utf8"), "docs/CONTEXT.md", contextErrors);
-  }
-  if (layout.mode === "multiple" && fixedRealPath) {
-    contexts = parseContextMap(fixedRealPath, contextErrors).map((context) => ({
-      ...context,
-      description: parseContextDescription(fs.readFileSync(context.realPath, "utf8"), context.path, contextErrors),
+  result.rule_scene_options = [...scenes.values()]
+    .sort((a, b) => compare(a.sceneId, b.sceneId))
+    .map(({ sceneId, sceneName, rules }) => ({
+      sceneId, sceneName, rules: rules.map(({ ruleId, ruleName }) => ({ ruleId, ruleName })),
     }));
-  }
-
-  return {
-    adopted: true,
-    mode: layout.mode,
-    fixedPath: fixedRealPath,
-    fixedDescription,
-    contexts,
-    rules,
-    documents,
-    cycles: findCycles(documents),
-    contextErrors,
-    ruleErrors,
-  };
+  return result;
 }
 
-function assertValid(knowledge) {
-  const errors = [...knowledge.contextErrors, ...knowledge.ruleErrors];
-  if (errors.length) throw new KnowledgeError(errors);
-}
-
-function createScope(knowledge) {
-  const scenes = new Map();
-  for (const rule of knowledge.rules) {
-    if (!scenes.has(rule.code)) scenes.set(rule.code, { sceneId: rule.code, sceneName: rule.sceneName, rules: [] });
-    scenes.get(rule.code).rules.push(rule);
+function load(layout, { scenes, documents }, { contexts, rules, debug }) {
+  const { mode, fixed } = layout;
+  if (mode === "single" && contexts.size) fail("load：单 Context 项目不能传入 --context");
+  if (mode === "multiple" && !contexts.size && !rules.size) {
+    fail("load：多 Context 项目至少选择一个 --context 或 --rule");
   }
-  const ruleSceneOptions = [...scenes.values()]
-    .sort((left, right) => compareUtf8(left.sceneId, right.sceneId))
-    .map((scene) => ({
-      sceneId: scene.sceneId,
-      sceneName: scene.sceneName,
-      rules: scene.rules
-        .sort((left, right) => compareUtf8(left.id, right.id))
-        .map((rule) => ({ ruleId: rule.id, ruleName: rule.ruleName })),
-    }));
-
-  if (knowledge.mode === "single") {
-    return { context_mode: "single", rule_scene_options: ruleSceneOptions };
+  for (const file of contexts) {
+    if (!layout.contexts.some(doc => doc.file === file)) fail(`load：未知 Context ${file}`);
   }
-  return {
-    context_mode: "multiple",
-    context_options: knowledge.contexts.map((context) => ({ path: context.path, description: context.description })),
-    rule_scene_options: ruleSceneOptions,
-  };
-}
 
-function helpHint() {
-  const quote = process.platform === "win32" ? quoteWindows : quotePosix;
-  return `运行 node ${quote(SCRIPT_PATH)} -h 查看用法`;
-}
-
-function argumentError(message) {
-  return new KnowledgeError([`${message}；${helpHint()}`]);
-}
-
-function parseScopeArguments(args) {
-  let pretty = false;
-  for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === "--compact") continue;
-    if (args[index] === "--pretty") {
-      if (pretty) throw argumentError("scope：--pretty 不能重复");
-      pretty = true;
-      continue;
-    }
-    throw argumentError(`scope：未知参数 ${args[index]}`);
-  }
-  return { pretty };
-}
-
-function parseLoadArguments(args) {
-  const contexts = [];
-  const rules = [];
-  let compactAlias = false;
-  let debug = false;
-  for (let index = 0; index < args.length; index += 1) {
-    const option = args[index];
-    if (option === "--compact") {
-      if (compactAlias) throw argumentError("load：--compact 不能重复");
-      if (debug) throw argumentError("load：--compact 不能与 --debug 同时使用");
-      compactAlias = true;
-      continue;
-    }
-    if (option === "--debug") {
-      if (debug) throw argumentError("load：--debug 不能重复");
-      if (compactAlias) throw argumentError("load：--debug 不能与 --compact 同时使用");
-      debug = true;
-      continue;
-    }
-    if (option !== "--context" && option !== "--rule") {
-      throw argumentError(`load：未知参数 ${option}`);
-    }
-    const value = args[index + 1];
-    if (!value || value.startsWith("--")) {
-      throw argumentError(`load：${option} 缺少值`);
-    }
-    (option === "--context" ? contexts : rules).push(value);
-    index += 1;
-  }
-  return { contexts: [...new Set(contexts)], rules: [...new Set(rules)], debug };
-}
-
-function bodyWithoutFrontmatter(raw) {
-  const normalized = raw.replaceAll("\r\n", "\n");
-  if (!normalized.startsWith("---\n")) return normalized;
-  const end = normalized.indexOf("\n---\n", 4);
-  return end < 0 ? normalized : normalized.slice(end + 5);
-}
-
-function withoutFirstH1(raw) {
-  const lines = bodyWithoutFrontmatter(raw).split("\n");
-  const index = lines.findIndex((line) => /^#\s+\S/.test(line));
-  const title = index < 0 ? null : lines[index].replace(/^#\s+/, "").trim();
-  if (index >= 0) lines.splice(index, 1);
-  return { title, body: lines.join("\n").replace(/^\n+|\n+$/g, "") };
-}
-
-function compactContextMap(raw) {
-  const lines = withoutFirstH1(raw).body.split("\n");
-  const start = lines.findIndex((line) => line === "## Contexts");
-  if (start >= 0) {
-    let end = start + 1;
-    while (end < lines.length && !lines[end].startsWith("## ")) end += 1;
-    lines.splice(start, end - start);
-  }
-  return lines.join("\n").replace(/^\n+|\n+$/g, "");
-}
-
-function renderCompactDocument(document) {
-  const raw = fs.readFileSync(document.absolutePath, "utf8");
-  if (document.kind === "map") {
-    return `## CONTEXT-MAP ${document.path}\n\n${compactContextMap(raw)}`.replace(/\n+$/u, "");
-  }
-  if (document.kind === "context") {
-    const body = withoutFirstH1(raw).body;
-    return `## CONTEXT ${document.description}\n\n${body}`.replace(/\n+$/u, "");
-  }
-  if (document.kind === "rule") {
-    const stripped = withoutFirstH1(raw);
-    return `## RULE ${document.rule.id} · ${document.rule.title}\n\n${stripped.body}`.replace(/\n+$/u, "");
-  }
-  return `## REFERENCE ${document.path}\n\n${raw.replace(/[\r\n]+$/u, "")}`;
-}
-
-function renderLoad(knowledge, args) {
-  const selection = parseLoadArguments(args);
-  const contextByPath = new Map(knowledge.contexts.map((context) => [context.path, context]));
-  const rulesById = new Map(knowledge.rules.map((rule) => [rule.id, rule]));
-  const rulesByScene = new Map();
-  for (const rule of knowledge.rules) {
-    if (!rulesByScene.has(rule.code)) rulesByScene.set(rule.code, []);
-    rulesByScene.get(rule.code).push(rule);
-  }
-  const errors = [];
-
-  if (knowledge.mode === "single" && selection.contexts.length) {
-    errors.push("load：单 Context 项目不能传入 --context");
-  }
-  if (knowledge.mode === "multiple" && !selection.contexts.length && !selection.rules.length) {
-    errors.push("load：多 Context 项目至少选择一个 --context 或 --rule");
-  }
-  if (knowledge.mode !== "single") {
-    for (const contextPath of selection.contexts) {
-      if (!contextByPath.has(contextPath)) errors.push(`load：未知 Context ${contextPath}`);
-    }
-  }
-  const selectedRules = new Set();
-  for (const value of selection.rules) {
-    if (rulesByScene.has(value)) {
-      for (const rule of rulesByScene.get(value)) selectedRules.add(rule);
-    } else if (rulesById.has(value)) {
-      selectedRules.add(rulesById.get(value));
+  const selected = new Set();
+  for (const id of rules) {
+    const scene = scenes.get(id);
+    if (scene) {
+      for (const rule of scene.rules) selected.add(rule.file);
     } else {
-      errors.push(`load：未知 sceneId 或 ruleId ${value}`);
+      const rule = scenes.get(id.slice(0, -2) || legacyScene)?.rules.find(r => r.ruleId === id);
+      if (!rule) fail(`load：未知 sceneId 或 ruleId ${id}`);
+      selected.add(rule.file);
     }
   }
-  if (errors.length) throw new KnowledgeError(errors);
-
-  const selectedDocuments = new Set([...selectedRules].map((rule) => fs.realpathSync(rule.absolutePath)));
-  const pending = [...selectedDocuments];
-  while (pending.length) {
-    const realPath = pending.pop();
-    for (const reference of knowledge.documents.get(realPath).references) {
-      if (!selectedDocuments.has(reference)) {
-        selectedDocuments.add(reference);
-        pending.push(reference);
-      }
-    }
+  for (const file of selected) {
+    for (const ref of documents.get(file).refs) selected.add(ref);
   }
 
-  const documents = new Map();
-  function addDocument(document) {
-    const realPath = fs.realpathSync(document.absolutePath);
-    if (!documents.has(realPath)) documents.set(realPath, document);
+  const output = new Map();
+  function append(doc, heading, body = doc.content) {
+    if (output.has(doc.file)) return;
+    const text = debug ? `===== ${doc.file} =====\n${doc.raw}` : `## ${heading}\n\n${body}`;
+    output.set(doc.file, text.replace(/[\r\n]+$/u, ""));
   }
-  addDocument({
-    kind: knowledge.mode === "single" ? "context" : "map",
-    path: relativeToRoot(knowledge.fixedPath),
-    absolutePath: knowledge.fixedPath,
-    description: knowledge.fixedDescription,
+  append(fixed, mode === "single" ? `CONTEXT ${fixed.description}` : `CONTEXT-MAP ${fixed.file}`);
+  for (const doc of layout.contexts) {
+    if (contexts.has(doc.file)) append(doc, `CONTEXT ${doc.description}`);
+  }
+  for (const file of [...selected].sort(compare)) {
+    const doc = documents.get(file);
+    if (doc.ruleId) append(doc, `RULE ${doc.ruleId} · ${doc.title}`);
+    else append(doc, `REFERENCE ${file}`, doc.raw);
+  }
+  return [...output.values()].join("\n\n") + "\n";
+}
+
+const approval = "用户明确同意把具体条款写入 RULE 后，才改对应文件。确认业务方案、允许改代码或让你继续，都不算同意写规则。";
+
+const protocol = `需要项目知识时，在项目根运行 ${cli} scope，按需选择后运行 ${cli} load [--rule <场景或规则编号>]... [--context <路径>]...。单 Context 自动带入。复用已有内容，加载失败说明缺口并继续可做的部分。
+
+交付前想一遍，下次做同类任务，漏掉什么还会做错？从用户纠正、例外、长期取舍和查证过的隐含约束中主动提炼 RULE，对照相关旧条款。跳过一次性要求、仅凭代码猜测的做法和已有规则覆盖的内容。
+先完成原任务。有新增或冲突才在答复末尾列出编号候选，写清依据、适用范围和拟写原文，点明与旧规则的差异，问用户要把哪几条写入 RULE。候选只在对话里提一次，未答或拒绝就搁置。
+${approval}维护术语或已确认的规则时运行 ${cli} maintain。`;
+
+const help = `项目知识命令（在项目根运行 ${cli} <命令>）
+
+  scope             列出 Context 和场景 sceneId/sceneName/rules，规则含 ruleId/ruleName
+  scope --compact   与 scope 相同
+  scope --pretty    仅供人类在终端手动查看，Agent 项目知识加载禁止使用
+  load [--debug] [--context <path>]... [--rule <sceneId|ruleId>]...
+  load               输出紧凑语义标题，单 Context 自动带入
+  load --debug       输出带文件边界的完整原文
+  --context          多 Context 项目可选且可重复，使用 scope 列出的路径
+  --rule             sceneId 加载整个场景，ruleId 加载单条原子 RULE，递归合并引用
+  validate-context  检查术语表和地图
+  validate-rules    检查规则及引用
+  maintain          输出确认流程和当前布局格式
+  protocol          输出 AGENTS.md / CLAUDE.md 标记块内协议正文
+
+示例：${cli} load --rule A --rule B01
+`;
+
+function maintain() {
+  const files = ["context-format.md", "rules-format.md"].map(name => {
+    const file = `docs/agents/${name}`;
+    if (!exists(file)) fail(`缺少 ${file}`);
+    return fs.readFileSync(path.join(root, resolveFile(file)), "utf8").trimEnd();
   });
-  if (knowledge.mode === "multiple") {
-    for (const context of knowledge.contexts) {
-      if (selection.contexts.includes(context.path)) addDocument({
-        kind: "context",
-        path: context.path,
-        absolutePath: context.realPath,
-        description: context.description,
-      });
-    }
-  }
-  for (const realPath of [...selectedDocuments].sort((left, right) => compareUtf8(relativeToRoot(left), relativeToRoot(right)))) {
-    addDocument(knowledge.documents.get(realPath));
-  }
+  return `维护前核对现有 CONTEXT、地图和相关 RULE。只读任务只提建议。
+${approval}用户已明确要求写入具体条款就直接执行。新增、改写、删除和关联调整均限于确认范围。内容或影响范围有变化时，先重新确认。
+修改后按需运行 ${cli} validate-context 或 ${cli} validate-rules，用 load 读回核对。
 
-  if (selection.debug) {
-    return [...documents.values()].map((document) => {
-      const raw = fs.readFileSync(document.absolutePath, "utf8");
-      return `===== ${document.path} =====\n${raw.replace(/[\r\n]+$/u, "")}`;
-    }).join("\n\n") + "\n";
-  }
-  return [...documents.values()].map(renderCompactDocument).join("\n\n") + "\n";
+${files.join("\n\n")}\n`;
 }
 
-function printWarnings(cycles) {
-  for (const cycle of cycles) process.stderr.write(`warning: references 引用环：${cycle}\n`);
-}
-
-function quotePosix(value) {
-  return `'${value.replaceAll("'", `'"'"'`)}'`;
-}
-
-function quoteWindows(value) {
-  if (!/[\s"&%]/.test(value)) return value;
-  let result = '"';
-  let backslashes = 0;
-  for (const character of value) {
-    if (character === "\\") {
-      backslashes += 1;
-    } else if (character === '"') {
-      result += "\\".repeat(backslashes * 2 + 1) + '"';
-      backslashes = 0;
+function options(command, args) {
+  const selection = { rules: new Set(), contexts: new Set() };
+  const allowed = command === "scope" ? ["--pretty", "--compact"] : ["--context", "--rule", "--compact", "--debug"];
+  for (let i = 0; i < args.length; i++) {
+    const option = args[i];
+    if (!allowed.includes(option)) usageError(`${command}：未知参数 ${option}`);
+    if (option === "--context" || option === "--rule") {
+      const value = args[++i];
+      if (!value || value.startsWith("--")) usageError(`${command}：${option} 缺少值`);
+      (option === "--rule" ? selection.rules : selection.contexts).add(value);
     } else {
-      result += "\\".repeat(backslashes) + character;
-      backslashes = 0;
+      const key = option.slice(2);
+      if (selection[key]) usageError(`${command}：${option} 不能重复`);
+      selection[key] = true;
     }
   }
-  return result + "\\".repeat(backslashes * 2) + '"';
+  if (selection.debug && selection.compact) usageError("load：--compact 不能与 --debug 同时使用");
+  return selection;
 }
 
-function renderMaintain() {
-  const names = ["context-format.md", "rules-format.md"];
-  const missing = names.filter((name) => !fs.existsSync(path.join(AGENTS_DIR, name)));
-  if (missing.length) {
-    throw new KnowledgeError([`缺少 ${missing.map((name) => `docs/agents/${name}`).join("、")}`]);
-  }
-  const prefix = `先检查现有 CONTEXT、CONTEXT-MAP（如有）和 RULE，确认候选没有被覆盖。向用户说明候选内容、依据和预计落点。复用当前请求与会话中已明确的选择和授权；授权已覆盖本次项目知识修改时直接写入，无需重复确认。未授权的新规则、语义变更或冲突交给用户决定，不静默覆盖；只读任务只报告候选项。修改后运行：
-
-node docs/agents/project-knowledge.mjs validate-context
-node docs/agents/project-knowledge.mjs validate-rules
-
-落点与写法见下方格式。
-
-`;
-  return prefix + names
-    .map((name) => fs.readFileSync(path.join(AGENTS_DIR, name), "utf8").replace(/\s*$/u, "\n"))
-    .join("\n");
+function usageError(message) {
+  fail(`${message}。运行 ${cli} -h 查看用法`);
 }
 
-const PROTOCOL_LEAD = "执行项目任务时，按下列协议选择、加载与维护项目知识。同一任务已有知识足够时复用，范围变化或知识缺失时补充。";
-const PROTOCOL_STEPS = `1. 需要项目知识时，以项目根为工作目录执行：node docs/agents/project-knowledge.mjs scope
-2. 根据当前任务与 scope 返回结果，自主选择 Context、sceneId 或 ruleId，执行：node docs/agents/project-knowledge.mjs load [--context <path>]... [--rule <sceneId|ruleId>]...
-3. 单 Context 自动加载，省略 --context；多 Context 才按需指定 --context。sceneId 加载整个场景，ruleId 加载单条原子 RULE。加载内容提供事实和候选约束；只遵守与当前任务直接适用、仍有效且未被本次明确要求取代的规则。需要时可补充 load。
-4. 发现值得长期保留且尚未记录的项目知识时，执行：node docs/agents/project-knowledge.mjs maintain。一次性结论、局部实现和能从代码确认的事实不记录。
-疑问或报错执行 node docs/agents/project-knowledge.mjs -h；知识不可用时说明缺口并继续可完成的工作。`;
-
-function renderProtocol() {
-  return `${PROTOCOL_LEAD}\n${PROTOCOL_STEPS}\n`;
-}
-
-function renderHelp() {
-  const quote = process.platform === "win32" ? quoteWindows : quotePosix;
-  const script = quote(SCRIPT_PATH);
-  return `项目知识命令
-
-用法：
-  node ${script} validate-context
-  node ${script} validate-rules
-  node ${script} scope
-  node ${script} scope --compact
-  node ${script} scope --pretty
-  node ${script} load [--debug] [--context <path>]... [--rule <sceneId|ruleId>]...
-  node ${script} maintain
-  node ${script} protocol
-  node ${script} hook
-
-选择：
-  scope              输出 Context path/显示名与 RULE 场景 sceneId/sceneName/rules；rules 按 ruleId 排序，只含 ruleId/ruleName。
-  scope --compact    与 scope 相同，保留为兼容入口。
-  scope --pretty     输出与 scope 相同的数据，仅增加缩进和换行；仅供人类在终端手动查看，Agent 项目知识加载禁止使用。
-
-加载：
-  load               输出紧凑语义标题，省略 Context/RULE 元数据与重复标题。
-  load --debug       输出带文件边界的完整原文，用于诊断。
-  --context          多 Context 项目可选且可重复，值来自 scope 的 context_options[].path。
-  --rule             可重复；sceneId 加载整个场景，ruleId 加载单条原子 RULE；可混合，重复选择按真实路径去重。
-  references         自动递归展开；缺失、越界或未知选择时退出 1 且不输出部分正文，引用环告警后去重终止。
-
-维护：
-  maintain           输出确认流程与 CONTEXT/RULE 格式，无需再读这些文件。
-  protocol           输出 AGENTS.md / CLAUDE.md 标记块内协议正文。
-
-示例：
-  node ${script} load --context services/order/CONTEXT.md --rule A03 --rule H
-`;
-}
-
-function eventInstruction(eventName) {
-  let lead;
-  if (eventName === "UserPromptSubmit") {
-    return "复用当前任务已加载且适用的项目知识；范围变化或知识缺失时按项目知识协议补充。协议不在上下文时，以项目根为工作目录执行 node docs/agents/project-knowledge.mjs protocol。";
-  } else if (eventName === "SessionStart") {
-    lead = "压缩后沿用保留任务和已有知识，只补充缺失部分。";
-  } else if (eventName === "SubagentStart") {
-    lead = "按当前子任务选择知识；已传入且适用的内容直接复用。";
-  } else {
-    throw new KnowledgeError([`hook：不支持事件 ${eventName}`]);
-  }
-  return `${lead}\n${PROTOCOL_STEPS}`;
-}
-
-function renderHookContext(hookInput) {
-  return eventInstruction(hookInput.hook_event_name);
-}
-
-function warningCommand(messages) {
-  const ruleProblem = messages.some((message) => /RULE|rules|reference|场景/i.test(message));
-  return `node docs/agents/project-knowledge.mjs ${ruleProblem ? "validate-rules" : "validate-context"}`;
-}
-
-function runHook() {
-  const rawInput = fs.readFileSync(0, "utf8");
-  let hookInput;
-  try {
-    hookInput = JSON.parse(rawInput);
-  } catch {
-    throw new KnowledgeError(["hook：stdin 不是合法 JSON"]);
-  }
-  if (!hookInput || typeof hookInput.hook_event_name !== "string") {
-    throw new KnowledgeError(["hook：缺少 hook_event_name"]);
-  }
-
-  try {
-    const knowledge = buildKnowledge();
-    if (!knowledge.adopted) return;
-    assertValid(knowledge);
-    const additionalContext = renderHookContext(hookInput);
-    process.stdout.write(`${JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: hookInput.hook_event_name,
-        additionalContext,
-      },
-    })}\n`);
-  } catch (error) {
-    const messages = error instanceof KnowledgeError ? error.messages : [error.message];
-    const warning = `项目知识未加载：${messages[0]}。请以项目根为工作目录运行 ${warningCommand(messages)}。`;
-    const codex = typeof hookInput.model === "string";
-    const output = { continue: true, systemMessage: warning };
-    if (!codex) {
-      output.hookSpecificOutput = {
-        hookEventName: hookInput.hook_event_name,
-        additionalContext: warning,
-      };
+function main([command, ...args]) {
+  if (!command) usageError("缺少子命令");
+  if (!["scope", "load"].includes(command) && args.length) usageError(`${command} 不接受参数`);
+  switch (command) {
+    case "-h":
+    case "--help":
+      return help;
+    case "protocol":
+      return `${protocol}\n`;
+    case "validate-context": {
+      const layout = readLayout();
+      if (!layout) return "项目未采用 Context 布局\n";
+      const count = layout.mode === "single" ? "单 Context" : `${layout.contexts.length} 个 Context`;
+      return `Context 校验通过（${count}）\n`;
     }
-    process.stdout.write(`${JSON.stringify(output)}\n`);
+    case "validate-rules":
+    case "maintain":
+    case "scope":
+    case "load":
+      break;
+    default:
+      usageError(`未知子命令：${command}`);
   }
-}
 
-function main() {
-  const [command, ...args] = process.argv.slice(2);
-  if (command === "-h" || command === "--help") {
-    if (args.length) throw argumentError(`${command} 不接受参数`);
-    process.stdout.write(renderHelp());
-    return;
-  }
-  if (!command) throw argumentError("缺少子命令");
-  if (command === "protocol") {
-    if (args.length) throw argumentError("protocol 不接受参数");
-    process.stdout.write(renderProtocol());
-    return;
-  }
-  if (command === "hook") {
-    if (args.length) throw argumentError("hook 不接受参数");
-    runHook();
-    return;
-  }
-  if (!["validate-context", "validate-rules", "scope", "load", "maintain"].includes(command)) {
-    throw argumentError(`未知子命令：${command}`);
-  }
-  if ((command === "validate-context" || command === "validate-rules" || command === "maintain") && args.length) {
-    throw argumentError(`${command} 不接受参数`);
-  }
-  const scopeSelection = command === "scope" ? parseScopeArguments(args) : null;
-  if (command === "load") parseLoadArguments(args);
-  const knowledge = buildKnowledge();
-
-  if (command === "validate-context") {
-    if (knowledge.contextErrors.length) throw new KnowledgeError(knowledge.contextErrors);
-    process.stdout.write(knowledge.adopted ? `Context 校验通过（${knowledge.mode === "single" ? "单 Context" : `${knowledge.contexts.length} 个 Context`}）\n` : "项目未采用 Context 布局\n");
-    return;
-  }
+  const selection = options(command, args);
+  const layout = command === "validate-rules" ? null : readLayout();
+  if (!layout && command !== "validate-rules") return "";
+  const rules = readRules();
+  for (const cycle of rules.cycles.sort(compare)) console.error(`warning: references 引用环：${cycle}`);
   if (command === "validate-rules") {
-    if (knowledge.ruleErrors.length) throw new KnowledgeError(knowledge.ruleErrors);
-    printWarnings(knowledge.cycles);
-    process.stdout.write(`RULE 校验通过（${knowledge.rules.length} 条）\n`);
-    return;
+    const count = [...rules.scenes.values()].reduce((n, scene) => n + scene.rules.length, 0);
+    return `RULE 校验通过（${count} 条）\n`;
   }
-  if (!knowledge.adopted) return;
-  assertValid(knowledge);
-  if (command === "maintain") {
-    process.stdout.write(renderMaintain());
-    return;
-  }
-  printWarnings(knowledge.cycles);
-  if (command === "scope") {
-    const output = createScope(knowledge);
-    process.stdout.write(`${JSON.stringify(output, null, scopeSelection.pretty ? 2 : 0)}\n`);
-    return;
-  }
-  process.stdout.write(renderLoad(knowledge, args));
+  if (command === "maintain") return maintain();
+  if (command === "scope") return JSON.stringify(scope(layout, rules.scenes), null, selection.pretty ? 2 : 0) + "\n";
+  return load(layout, rules, selection);
 }
 
 try {
-  main();
+  process.stdout.write(main(process.argv.slice(2)));
 } catch (error) {
-  const messages = error instanceof KnowledgeError ? error.messages : [error.message];
-  for (const message of messages) process.stderr.write(`${message}\n`);
+  console.error(error.message);
   process.exitCode = 1;
 }

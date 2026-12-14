@@ -1,5 +1,5 @@
 interface:
   display_name: "Setup Agent Skills"
-  short_description: "安装按需项目知识与当前宿主 Hook"
+  short_description: "安装项目知识指令，按需读规则，主动提炼新约定，确认后写入"
 policy:
   allow_implicit_invocation: false

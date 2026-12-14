@@ -1,3 +1,0 @@
-interface:
-  display_name: "To Task"
-  short_description: "将当前需求上下文切分为轻量任务卡"

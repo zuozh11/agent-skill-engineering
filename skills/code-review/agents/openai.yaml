@@ -1,4 +1,0 @@
-interface:
-  display_name: "Code Review"
-  short_description: "Standards 全量逐条审 RULE，Spec 只审业务规则"
-  default_prompt: "使用 $code-review 评审指定代码范围，按本次选择的维度核对依据并报告覆盖与问题。"

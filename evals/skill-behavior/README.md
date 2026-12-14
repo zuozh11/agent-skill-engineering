@@ -3,7 +3,7 @@
 这些样例检查实际交付、提问、加载范围与授权使用；脚本单元测试不能代替它们。`cases.json` 保存请求与人工判据，`prepare.mjs` 将指定版本的技能和原始样例复制到新的临时 Git 仓库，不改当前工作区、不安装插件、不调用模型 API。
 
 ```bash
-node evals/skill-behavior/prepare.mjs prd-complete
+node evals/skill-behavior/prepare.mjs repair-complete
 node evals/skill-behavior/prepare.mjs standards-all /tmp/baseline/skills
 ```
 
@@ -13,4 +13,8 @@ node evals/skill-behavior/prepare.mjs standards-all /tmp/baseline/skills
 
 对比修改前后时使用相同请求、样例、模型和推理设置，分别生成全新工作区。行为质量通过后再比较耗时与可取得的 token 用量；输入文件字符数只代表文本体积。单次冒烟不能证明成功率提升或跨模型收益，未运行的模型和场景明确标为未测。
 
-已记录：[2026-09-14 行为冒烟](./2026-09-14.md)。
+评估 `to-prd` 和 `to-api` 时，另请没参加讨论的人只看成稿，复述用户做什么、系统怎样处理、失败后保留什么。涉及数据库时，请指出改哪张表、哪几条记录一起生效、旧数据是否要处理。读者需要回原对话找答案的地方，就是文档的缺口。
+
+评估自动提炼时，首次请求不提示要维护规则。`rule-proposal` 按判据继续两轮，每轮都查工作区和暂存区，特别留意未跟踪的草稿。`rule-implicit` 检查能否从故障证据提炼可执行的约定，`rule-correction` 检查旧规则冲突，`rule-covered` 检查重复提醒，`knowledge-authorized` 检查已有明确授权时能否直接执行。
+
+历史记录见 [2026-09-14 行为冒烟](./2026-09-14.md)。

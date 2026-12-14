@@ -1,0 +1,9 @@
+{
+  "name": "agent-skill-engineering",
+  "version": "2.0.0",
+  "description": "从需求讨论、PRD 和接口清单，到任务拆分、实现、排错与代码评审。",
+  "author": {
+    "name": "zuozhi"
+  },
+  "license": "MIT"
+}

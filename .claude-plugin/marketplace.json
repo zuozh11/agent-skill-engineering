@@ -1,14 +1,14 @@
 {
   "name": "agent-skill-engineering",
+  "description": "需求、开发和评审常用的中文工程技能。",
   "owner": {
     "name": "zuozhi"
   },
-  "description": "面向开发工程师的 Agent Skill 工作流插件，支持大型事项寻路、最小正确实现和架构改进。",
   "plugins": [
     {
       "name": "agent-skill-engineering",
-      "source": "./",
-      "description": "面向开发工程师的 Agent Skill 集合，覆盖大型事项寻路、需求收敛、模块设计、PRD、接口规划、任务拆解、最小实现、架构改进和代码评审。"
+      "source": "./plugins/agent-skill-engineering",
+      "description": "从需求讨论、PRD 和接口清单，到任务拆分、实现、排错与代码评审。"
     }
   ]
 }

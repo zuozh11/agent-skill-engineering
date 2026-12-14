@@ -7,8 +7,9 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const SOURCE_SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "project-knowledge.mjs");
-const LAYOUT_SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "render-layout-docs.mjs");
+const skillRoot = fileURLToPath(new URL("../plugins/agent-skill-engineering/skills/setup-agent-skills/", import.meta.url));
+const SOURCE_SCRIPT = path.join(skillRoot, "scripts", "project-knowledge.mjs");
+const LAYOUT_SCRIPT = path.join(skillRoot, "scripts", "render-layout-docs.mjs");
 
 function write(root, relativePath, content) {
   const target = path.join(root, relativePath);
@@ -99,7 +100,34 @@ test("单 Context scope 和 load 按场景展开引用且不自动加入通用�
   assert.equal(wrongContext.stderr, "load：单 Context 项目不能传入 --context\n");
 });
 
-test("RULE 必须有 Frontmatter 且正文不能为空", (t) => {
+test("两位编号的旧 RULE 保留原编号和多节正文，可与现行 RULE 一起加载", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  write(target.root, "docs/CONTEXT.md", context("公共模块"));
+  const name = "13-接口-注释约定.md";
+  const original = "# 接口注释\n\n## 请求\n\n说明业务动作。\n\n## 返回\n\n保留例外。\n";
+  write(target.root, "docs/rules/01-范围.md", "# 范围\n\n限本模块。\n");
+  write(target.root, "docs/rules/" + name, original);
+  write(target.root, "docs/rules/A01-接口-对接.md", rule("检查调用方。", [name]));
+
+  const result = run(target, ["scope"]);
+  assert.equal(result.status, 0, result.stderr);
+  const groups = JSON.parse(result.stdout).rule_scene_options;
+  assert.deepEqual(groups.flatMap(s => s.rules.map(r => r.ruleId)).sort(), ["01", "13", "A01"]);
+  const selected = run(target, ["load", "--rule", "13"]);
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.match(selected.stdout, /## RULE 13 · 接口注释[\s\S]+## 请求[\s\S]+## 返回[\s\S]+保留例外/);
+  assert.doesNotMatch(selected.stdout, /限本模块|检查调用方/);
+  const combined = run(target, ["load", "--debug", "--rule", "legacy", "--rule", "A01"]);
+  assert.equal(combined.status, 0, combined.stderr);
+  assert.equal(combined.stdout.split(original.trimEnd()).length, 2);
+  assert.match(combined.stdout, /限本模块/);
+  assert.equal(fs.readFileSync(path.join(target.root, "docs/rules", name), "utf8"), original);
+  write(target.root, "docs/rules/13-重复编号.md", "冲突。");
+  assert.match(run(target, ["validate-rules"]).stderr, /ruleId 13 重复/);
+});
+
+test("带场景编码的 RULE 必须有 Frontmatter 且正文不能为空", (t) => {
   const target = fixture();
   t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
   write(target.root, "docs/CONTEXT.md", context("单一业务领域"));
@@ -513,41 +541,9 @@ test("-h 与 --help 不依赖项目校验且未知参数指向帮助", (t) => {
   }
 });
 
-test("普通消息使用短提醒，恢复事件携带完整协议且不内联知识", (t) => {
+test("从项目根按场景补充加载，后续选择不受首次选择影响", (t) => {
   const target = largeFixture();
   t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
-  const nested = path.join(target.root, "nested", "workdir");
-  fs.mkdirSync(nested, { recursive: true });
-  const protocol = run(target, ["protocol"]);
-  assert.equal(protocol.status, 0, protocol.stderr);
-  const protocolSteps = protocol.stdout.trimEnd().split("\n").slice(1).join("\n");
-
-  for (const event of ["UserPromptSubmit", "SessionStart", "SubagentStart"]) {
-    const codex = run(target, ["hook"], nested, JSON.stringify({ hook_event_name: event, model: "gpt-test", source: "compact" }));
-    assert.equal(codex.status, 0, codex.stderr);
-    const codexOutput = JSON.parse(codex.stdout).hookSpecificOutput;
-    assert.equal(codexOutput.hookEventName, event);
-    const codexContext = codexOutput.additionalContext;
-    const claude = run(target, ["hook"], nested, JSON.stringify({ hook_event_name: event, source: "compact" }));
-    assert.equal(claude.status, 0, claude.stderr);
-    assert.equal(JSON.parse(claude.stdout).hookSpecificOutput.additionalContext, codexContext);
-
-    if (event === "UserPromptSubmit") {
-      assert.ok(codexContext.length < protocol.stdout.length / 2, "普通消息不重复注入完整协议");
-      // 从提醒中的恢复命令取回协议，验证在缺失历史上下文时仍能使用。
-      const recovery = codexContext.match(/node (docs\/agents\/project-knowledge\.mjs) (protocol)/);
-      assert.ok(recovery, "短提醒提供可执行的协议恢复入口");
-      const recovered = spawnSync(process.execPath, recovery.slice(1), { cwd: target.root, encoding: "utf8" });
-      assert.equal(recovered.status, 0, recovered.stderr);
-      assert.equal(recovered.stdout, protocol.stdout);
-    } else {
-      assert.equal(codexContext.split("\n").slice(1).join("\n"), protocolSteps);
-    }
-    assert.equal(codexContext.includes(target.root), false);
-    assert.doesNotMatch(codexContext, /context_options|rule_scene_options|docs\/rules\/|## CONTEXT|## RULE/);
-    assert.ok(codexContext.length <= 900, `${event} Hook 文案 ${codexContext.length} 字符`);
-  }
-
   const relativeScope = spawnSync(process.execPath, ["docs/agents/project-knowledge.mjs", "scope"], {
     cwd: target.root,
     encoding: "utf8",
@@ -574,39 +570,15 @@ test("普通消息使用短提醒，恢复事件携带完整协议且不内联�
   assert.doesNotMatch(supplementalLoad.stdout, /## RULE A01/);
 });
 
-test("Hook 在知识损坏时提醒并继续，未采用时静默", (t) => {
+test("项目知识不再分发或响应宿主 Hook", (t) => {
   const target = fixture();
   t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
-  write(target.root, "docs/CONTEXT.md", "# 缺少 Frontmatter\n");
-
-  const warning = run(target, ["hook"], target.root, JSON.stringify({ hook_event_name: "UserPromptSubmit" }));
-  assert.equal(warning.status, 0, warning.stderr);
-  const warningOutput = JSON.parse(warning.stdout);
-  assert.equal(warningOutput.continue, true);
-  assert.match(warningOutput.systemMessage, /项目知识未加载/);
-  assert.match(warningOutput.hookSpecificOutput.additionalContext, /以项目根为工作目录运行 node docs\/agents\/project-knowledge\.mjs validate-context/);
-  assert.doesNotMatch(warningOutput.hookSpecificOutput.additionalContext, new RegExp(target.root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-
-  fs.rmSync(path.join(target.root, "docs", "CONTEXT.md"));
-  const silent = run(target, ["hook"], target.root, JSON.stringify({ hook_event_name: "UserPromptSubmit", model: "gpt-test" }));
-  assert.equal(silent.status, 0, silent.stderr);
-  assert.equal(silent.stdout, "");
-});
-
-test("Hook 命令不泄露带空格和特殊字符的绝对脚本路径", (t) => {
-  const original = fixture();
-  const specialRoot = `${original.root} space-$-'quote`;
-  fs.renameSync(original.root, specialRoot);
-  const target = { root: specialRoot, script: path.join(specialRoot, "docs", "agents", "project-knowledge.mjs") };
-  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
-  write(target.root, "docs/CONTEXT.md", context("单一业务领域"));
-
-  const result = run(target, ["hook"], target.root, JSON.stringify({ hook_event_name: "UserPromptSubmit", model: "gpt-test" }));
-  assert.equal(result.status, 0, result.stderr);
-  const output = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
-  assert.match(output, /node docs\/agents\/project-knowledge\.mjs protocol/);
-  assert.doesNotMatch(output, /space-\$|quote\/docs\/agents/);
-  assert.doesNotMatch(output, /--compact|--pretty|--debug/);
+  assert.deepEqual(fs.readdirSync(skillRoot).filter(name => /hook/i.test(name)), []);
+  assert.doesNotMatch(run(target, ["-h"]).stdout, /\bhook\b/i);
+  const result = run(target, ["hook"], target.root, '{"hook_event_name":"UserPromptSubmit"}');
+  assert.notEqual(result.status, 0);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /未知子命令/);
 });
 
 test("protocol 不依赖项目布局且拒绝多余参数", (t) => {
@@ -615,8 +587,11 @@ test("protocol 不依赖项目布局且拒绝多余参数", (t) => {
 
   const result = run(target, ["protocol"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^执行项目任务时，按下列协议选择、加载与维护项目知识/);
-  assert.match(result.stdout, /同一任务已有知识足够时复用/);
+  assert.match(result.stdout, /按需|复用/);
+  assert.match(result.stdout, /交付前/);
+  assert.match(result.stdout, /候选/);
+  assert.match(result.stdout, /明确同意.*写入 RULE/);
+  assert.doesNotMatch(result.stdout, /hook|UserPromptSubmit/i);
   assert.match(result.stdout, /node docs\/agents\/project-knowledge\.mjs scope/);
   assert.match(result.stdout, /node docs\/agents\/project-knowledge\.mjs maintain/);
   assert.doesNotMatch(result.stdout, /<!-- project-knowledge:/);
@@ -635,8 +610,8 @@ test("maintain 返回确认流程和格式文档", (t) => {
 
   const result = run(target, ["maintain"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /先检查现有 CONTEXT/);
-  assert.match(result.stdout, /不静默覆盖/);
+  assert.match(result.stdout, /明确同意.*写入 RULE/);
+  assert.match(result.stdout, /validate-rules/);
   assert.match(result.stdout, /validate-context/);
   assert.match(result.stdout, /# CONTEXT 格式/);
   assert.match(result.stdout, /# RULE 格式/);
@@ -656,6 +631,26 @@ test("maintain 返回确认流程和格式文档", (t) => {
   const silent = run(target, ["maintain"]);
   assert.equal(silent.status, 0, silent.stderr);
   assert.equal(silent.stdout, "");
+});
+
+test("部署后生成指令和维护说明不写入 RULE 或草稿", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  fs.unlinkSync(target.script);
+  const deployed = spawnSync(process.execPath, [LAYOUT_SCRIPT, "single", path.dirname(target.script)], { encoding: "utf8" });
+  assert.equal(deployed.status, 0, deployed.stderr);
+  write(target.root, "docs/CONTEXT.md", context("结算"));
+  write(target.root, "docs/rules/A01-价格-最新价.md", rule("按创建时间取最新价。"));
+  const snapshot = () => fs.readdirSync(target.root, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => [entry.name, fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8")]);
+  const before = snapshot();
+  for (const args of [["protocol"], ["maintain"], ["scope"], ["load", "--rule", "A01"]]) {
+    const result = run(target, args);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.endsWith("\n"));
+    assert.deepEqual(snapshot(), before);
+  }
 });
 
 test("布局文档部署结果只保留已选择样式", (t) => {
@@ -687,7 +682,6 @@ test("布局文档部署结果只保留已选择样式", (t) => {
 });
 
 test("setup 不处理历史入口，标记块正文来自 protocol", () => {
-  const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const instructions = fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8");
   assert.doesNotMatch(instructions, /read-rules\.py/);
   assert.doesNotMatch(instructions, /domain\.md/);
@@ -698,21 +692,78 @@ test("setup 不处理历史入口，标记块正文来自 protocol", () => {
   assert.doesNotMatch(instructions, /以项目根为工作目录，执行：`?node docs\/agents\/project-knowledge\.mjs scope`?/);
 });
 
-test("Hook 模板覆盖三个事件并保持项目根定位", () => {
-  const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const codex = JSON.parse(fs.readFileSync(path.join(skillRoot, "hook-templates", "codex-hooks.json"), "utf8"));
-  const claude = JSON.parse(fs.readFileSync(path.join(skillRoot, "hook-templates", "claude-settings.json"), "utf8"));
-  assert.deepEqual(Object.keys(codex.hooks), ["UserPromptSubmit", "SessionStart", "SubagentStart"]);
-  assert.deepEqual(Object.keys(claude.hooks), ["UserPromptSubmit", "SessionStart", "SubagentStart"]);
-  for (const event of Object.keys(codex.hooks)) {
-    const handler = codex.hooks[event][0].hooks[0];
-    assert.match(handler.command, /git rev-parse --show-toplevel/);
-    assert.match(handler.commandWindows, /git rev-parse --show-toplevel/);
-    assert.equal(handler.additionalContextLimit, 1000);
+test("可发现并加载项目内的链接规则，失效或越界链接不能静默消失", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  write(target.root, "docs/CONTEXT.md", context("订单服务"));
+  write(target.root, "shared.md", rule("# 公共日志\n\n保留业务单号。"));
+  const link = path.join(target.root, "docs/rules/A01-日志-公共日志.md");
+  fs.mkdirSync(path.dirname(link));
+  fs.symlinkSync("../../shared.md", link);
+  const result = run(target, ["load", "--rule", "A"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /RULE A01 · 公共日志[\s\S]*保留业务单号/);
+  fs.unlinkSync(link);
+  fs.symlinkSync("../absent.md", link);
+  assert.notEqual(run(target, ["validate-rules"]).status, 0);
+  fs.unlinkSync(link);
+  fs.symlinkSync(SOURCE_SCRIPT, link);
+  const bad = run(target, ["scope"]);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /逃出|越界/);
+  assert.equal(bad.stdout, "");
+});
+
+test("规则目录链接不能把项目外的正文带入加载结果", (t) => {
+  const target = fixture();
+  const other = fixture();
+  for (const repo of [target, other]) t.after(() => fs.rmSync(repo.root, { recursive: true, force: true }));
+  write(target.root, "docs/CONTEXT.md", context("订单服务"));
+  write(other.root, "docs/rules/A01-日志-外部规则.md", rule("# 外部规则\n\n不得被加载。"));
+  fs.symlinkSync(path.join(other.root, "docs/rules"), path.join(target.root, "docs/rules"), "dir");
+  const bad = run(target, ["load", "--rule", "A"]);
+  assert.notEqual(bad.status, 0);
+  assert.equal(bad.stdout, "");
+  assert.match(bad.stderr, /逃出|越界/);
+});
+
+test("声明的引用损坏时拒绝加载，两个验证命令独立工作", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  write(target.root, "docs/CONTEXT.md", context("订单服务"));
+  write(target.root, "docs/rules/A01-日志-公共日志.md", rule("保留业务单号。", ["missing.md"]));
+  assert.equal(run(target, ["validate-context"]).status, 0);
+  for (const args of [["scope"], ["load"], ["validate-rules"]]) {
+    const bad = run(target, args);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /missing.md/);
+    assert.equal(bad.stdout, "");
   }
-  for (const event of Object.keys(claude.hooks)) {
-    const handler = claude.hooks[event][0].hooks[0];
-    assert.equal(handler.command, "node");
-    assert.deepEqual(handler.args, ["${CLAUDE_PROJECT_DIR}/docs/agents/project-knowledge.mjs", "hook"]);
+  fs.rmSync(path.join(target.root, "docs/rules"), { recursive: true });
+  write(target.root, "docs/CONTEXT-MAP.md", "## Contexts\n");
+  assert.notEqual(run(target, ["validate-context"]).status, 0);
+  assert.equal(run(target, ["validate-rules"]).status, 0);
+});
+
+test("同一真实文件的两个引用不重复加载，错误提供来源", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  write(target.root, "docs/CONTEXT.md", context("订单服务"));
+  write(target.root, "docs/shared.md", "公共条款");
+  write(target.root, "docs/rules/A01-日志-审计.md", rule("登记。", ["../shared.md", "../shared.md"]));
+  const bad = run(target, ["load", "--rule", "A"]);
+  assert.notEqual(bad.status, 0);
+  assert.equal(bad.stdout, "");
+  assert.match(bad.stderr, /A01.*重复/);
+});
+
+test("没有采用 Context 布局时，工作区同名目录不影响知识命令", (t) => {
+  const target = fixture();
+  t.after(() => fs.rmSync(target.root, { recursive: true, force: true }));
+  write(target.root, "docs/rules", "另一个用途");
+  for (const args of [["scope"], ["load"], ["maintain"]]) {
+    const result = run(target, args);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "");
   }
 });

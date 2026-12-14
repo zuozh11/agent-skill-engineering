@@ -1,3 +1,0 @@
-interface:
-  display_name: "Impl"
-  short_description: "收集评审 brief，完成最小正确实现与本地提交"

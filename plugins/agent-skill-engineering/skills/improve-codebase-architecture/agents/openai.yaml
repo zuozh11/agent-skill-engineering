@@ -1,5 +1,5 @@
 interface:
   display_name: "Improve Codebase Architecture"
-  short_description: "扫描代码库中的模块深化机会并生成可视化架构评审报告"
+  short_description: "从真实改动和调用路径寻找重构机会，生成可离线查看的图文报告"
 policy:
   allow_implicit_invocation: false
