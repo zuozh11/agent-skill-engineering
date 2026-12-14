@@ -1,6 +1,6 @@
 # Agent Skills Engineering
 
-给 Codex、Claude Code 和 Grok 用的 **5 个日常技能 + 1 个项目初始化工具**。需求清楚就直接用 `impl`。想拆任务、查原因或讨论设计时，直接描述问题即可。
+给 Codex、Claude Code 和 Grok 用的 **7 个日常技能 + 1 个项目初始化工具**。需求清楚就直接用 `impl`。需要追溯设计或核实下游影响时，单独用 `why` 或 `blast-radius`。
 
 ## 日常按需选一个
 
@@ -9,10 +9,19 @@
 | 把方案想透 | [ask-me](plugins/agent-skill-engineering/skills/ask-me/SKILL.md) | 分轮确认关键选择，最后看一棵设计树 |
 | 整理讨论或更新需求 | [to-prd](plugins/agent-skill-engineering/skills/to-prd/SKILL.md) | 从一个场景看懂要改什么、何时生效、怎样验收 |
 | 看懂准备怎么实现 | [to-api](plugins/agent-skill-engineering/skills/to-api/SKILL.md) | 顺着一次操作看接口、表结构改动和成功或失败后的数据 |
+| 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
+| 评估改动会影响谁 | [blast-radius](plugins/agent-skill-engineering/skills/blast-radius/SKILL.md) | 沿调用链核实下游风险，给出最小复现与验证范围 |
 | 实现、修复或只提交指定改动 | [impl](plugins/agent-skill-engineering/skills/impl/SKILL.md) | 验证过的改动和按业务结果划分的本地提交 |
 | 只评审代码 | [code-review](plugins/agent-skill-engineering/skills/code-review/SKILL.md) | 能追到规范或需求原文的具体问题 |
 
-第六个入口 [setup-agent-skills](plugins/agent-skill-engineering/skills/setup-agent-skills/SKILL.md) 仅在初始化或更新项目约定时手动调用。
+另一个入口 [setup-agent-skills](plugins/agent-skill-engineering/skills/setup-agent-skills/SKILL.md) 仅在初始化或更新项目约定时手动调用。
+
+## 两个只读调查示例
+
+- `why` 导出为什么每批最多 200 行？查一下最初的限制和后来改为 200 的原因。
+- `blast-radius` 把报价响应字段从 `price` 改成 `priceCents` 后，列表和旧版导出分别会拿到什么？用同一笔报价对比改动前后。
+
+两个调查都可以单独使用。`impl` 不会自动串联它们。已有 3.0 项目更新插件即可，无需重新初始化。
 
 ## 同一个需求，三种用法
 
@@ -20,9 +29,9 @@
 - `impl` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 - `code-review --spec` 对照 PRD 看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
 
-`impl` 默认在当前工作区实现、验证并本地提交。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
+`impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
 
-`code-review --std` 逐条核对所有项目 RULE，列出符合、违反和不适用的原因。`--spec` 只看已确认的业务要求。不带参数时分别核对有依据的维度。
+`code-review --std` 逐条核对所有项目 RULE，列出符合、违反和不适用的原因。`--spec` 只看已确认的业务要求。不带参数时分别核对有依据的维度。评审时会构造反例，再检查入口校验、回滚等保护是否已挡住问题。
 
 ## 安装与更新
 
@@ -72,4 +81,4 @@ grok plugin enable agent-skill-engineering
 
 三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。维护者可用 `node --test tests/*.test.mjs` 检查安装包和内部链接，用[行为样例](evals/skill-behavior/README.md)核对实际交付。测试工具不随插件分发。
 
-基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。采用 [MIT 许可](LICENSE)。
+基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。设计溯源、影响分析、代码精简和反例复核的思路参考 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack)。采用 [MIT 许可](LICENSE)。

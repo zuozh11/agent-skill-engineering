@@ -1,0 +1,4 @@
+interface:
+  display_name: "Why"
+  short_description: "从提交、评审和决策记录追溯设计原因，标明哪些动机缺少依据"
+  default_prompt: "用 $why 查清这个校验当初为什么加上，后来有没有改变。"

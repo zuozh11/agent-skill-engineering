@@ -8,7 +8,7 @@
     {
       "name": "agent-skill-engineering",
       "source": "./plugins/agent-skill-engineering",
-      "description": "五个日常技能负责需求讨论、PRD、接口与数据库方案、实现提交和代码评审。另有一个 Markdown 项目初始化工具。"
+      "description": "七个日常技能支持需求讨论、PRD、接口与数据库方案、设计溯源、变更影响分析、实现提交和代码评审。另有一个 Markdown 项目初始化工具。"
     }
   ]
 }

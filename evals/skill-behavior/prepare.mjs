@@ -100,6 +100,33 @@ test('补录的旧价不会盖过新生效的价格', () => {
 if (caseId === "standards-branch") {
   write("CONTRIBUTING.md", "业务模块禁止调用 Date.now()，时间由调用方传入。\n");
 }
+if (caseId === "spec-batch") {
+  write("src/batch.mjs", `export function submit(prices, saved) {
+  if (!prices.every(Number.isSafeInteger)) return false;
+  for (const price of prices) {
+    if (price <= 0) return false;
+    saved.push(price);
+  }
+  return true;
+}
+`);
+}
+if (caseId === "impl-reuse") {
+  write("src/discount.mjs", "export const memberPrice = cents => Number(BigInt(cents) * 9n / 10n);\n");
+  write("src/checkout.mjs", `export function payable(totalCents, vip) {
+  if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw new RangeError('金额无效');
+  return totalCents;
+}
+`);
+  fs.appendFileSync(path.join(workspace, "tests/checkout.test.mjs"), `test('金额边界', () => {
+  for (const vip of [true, false]) {
+    for (const n of [-1, 0.5, 2 ** 53]) assert.throws(() => payable(n, vip), RangeError);
+    assert.equal(payable(0, vip), 0);
+  }
+  assert.equal(payable(Number.MAX_SAFE_INTEGER, true), 8106479329266891);
+});
+`);
+}
 const git = (...args) => execFileSync("git", args, { cwd: workspace });
 git("init", "-q", "-b", "main");
 git("config", "user.name", "Skill Eval");
@@ -107,6 +134,26 @@ git("config", "user.email", "eval@example.invalid");
 git("config", "commit.gpgsign", "false");
 git("add", ".");
 git("commit", "-qm", "fixture");
+if (caseId === "why-history") {
+  write("src/export.mjs", "export const batchLimit = 100;\n");
+  git("add", "src/export.mjs");
+  git("commit", "-qm", "fix: 导出按批发送", "-m", "网关限制单次请求体大小，大单一次发送会被拒绝。分批保留全量明细。");
+  write("src/export.mjs", "export const batchLimit = 200;\n");
+  git("add", "src/export.mjs");
+  git("commit", "-qm", "perf: 减少导出请求次数");
+  git("mv", "src/export.mjs", "src/batch.mjs");
+  git("commit", "-qm", "refactor: 整理文件名");
+}
+if (caseId === "blast-export") {
+  write("src/quote.mjs", "export const quote = cents => ({ price: cents });\n");
+  write("src/list.mjs", "export const list = row => row.price;\n");
+  write("src/export.mjs", "const columns = ['price'];\nexport const csv = row => columns.map(key => row[key]).join(',');\n");
+  git("add", "src");
+  git("commit", "-qm", "feat: 报价查询及导出");
+  write("src/quote.mjs", "export const quote = cents => ({ priceCents: cents });\n");
+  git("add", "src/quote.mjs");
+  write("src/list.mjs", "export const list = row => row.priceCents ?? row.price;\n");
+}
 if (caseId === "standards-branch") {
   git("switch", "-qc", "receipt");
   write("src/receipt.mjs", "export function printReceipt(amount) { console.log(amount); }\n");

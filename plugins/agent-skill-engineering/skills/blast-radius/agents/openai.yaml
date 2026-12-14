@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blast Radius"
+  short_description: "追踪变更会影响哪些调用方和旧数据，运行最小用例核实关键风险"
+  default_prompt: "用 $blast-radius 检查本次变更会影响哪些下游，用真实调用验证最关键的风险。"
