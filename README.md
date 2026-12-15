@@ -6,7 +6,7 @@
 
 | 你想做什么 | 用哪个技能 | 会得到什么 |
 | --- | --- | --- |
-| 把方案想透 | [ask-me](plugins/agent-skill-engineering/skills/ask-me/SKILL.md) | 分轮确认关键选择，最后看一棵设计树 |
+| 把方案想透 | [ask-me](plugins/agent-skill-engineering/skills/ask-me/SKILL.md) | 一起讨论相互独立的选择，确认后用设计树展示依赖 |
 | 整理讨论或更新需求 | [to-prd](plugins/agent-skill-engineering/skills/to-prd/SKILL.md) | 从一个场景看懂要改什么、何时生效、怎样验收 |
 | 看懂准备怎么实现 | [to-api](plugins/agent-skill-engineering/skills/to-api/SKILL.md) | 顺着一次操作看接口、表结构改动和成功或失败后的数据 |
 | 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
@@ -29,9 +29,9 @@
 - `impl` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 - `code-review --spec` 对照 PRD 看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
 
-`impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
+`impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。常用验证方式受阻时会尝试等效方法，无法验证的部分会列明缺口。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
 
-`code-review --std` 逐条核对所有项目 RULE，列出符合、违反和不适用的原因。`--spec` 只看已确认的业务要求。不带参数时分别核对有依据的维度。评审时会构造反例，再检查入口校验、回滚等保护是否已挡住问题。
+`code-review --std` 逐条核对所有项目 RULE，列出符合、违反和不适用的原因。`--spec` 只看已确认的业务要求。不带参数时分别核对有依据的维度。小改动可在同一会话完成，复杂评审可分开并行。缺少材料时仍交付已证实的问题，标明未核完的范围。评审时会构造反例，再检查入口校验、回滚等保护是否已挡住问题。
 
 ## 安装与更新
 
@@ -79,6 +79,6 @@ grok plugin enable agent-skill-engineering
 
 ## 维护
 
-三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。维护者可用 `node --test tests/*.test.mjs` 检查安装包和内部链接，用[行为样例](evals/skill-behavior/README.md)核对实际交付。测试工具不随插件分发。
+三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。维护者可用 `node --test tests/*.test.mjs` 检查安装包和内部链接，用[行为样例](evals/skill-behavior/README.md)核对实际交付。用 `--natural` 测试日常说法能否选对技能，或用 `--compare` 比较无插件、旧版和新版的表现。测试工具不随插件分发。
 
 基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。设计溯源、影响分析、代码精简和反例复核的思路参考 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack)。采用 [MIT 许可](LICENSE)。

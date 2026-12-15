@@ -1,22 +1,40 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const cases = JSON.parse(fs.readFileSync(path.join(directory, "cases.json"), "utf8"));
-const [caseId, skillsArgument = path.join(directory, "../../plugins/agent-skill-engineering/skills")] = process.argv.slice(2);
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { natural: { type: "boolean" }, compare: { type: "string" } },
+});
+const [caseId, skillsArgument = path.join(directory, "../../plugins/agent-skill-engineering/skills")] = positionals;
 const scenario = cases.find((item) => item.id === caseId);
-if (!scenario) {
-  process.stderr.write(`用法：node evals/skill-behavior/prepare.mjs <${cases.map((item) => item.id).join("|")}> [skills目录]\n`);
+if (!scenario || positionals.length > 2 || values.compare === "" || (values.natural && values.compare)) {
+  process.stderr.write(`用法：node evals/skill-behavior/prepare.mjs <${cases.map((item) => item.id).join("|")}> [skills目录] [--natural | --compare 基线skills目录]\n`);
   process.exit(1);
 }
 
-const runDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "skill-"));
-const skills = path.join(runDirectory, "skills");
+const natural = values.natural || Boolean(values.compare);
+const candidate = path.resolve(skillsArgument);
+const baseline = values.compare && path.resolve(values.compare);
+if (natural) {
+  if (["project-knowledge", "setup-agent-skills"].includes(scenario.skill)) {
+    throw new Error("自然语言对照仅适用于日常技能。项目知识和手动初始化请使用原命令。");
+  }
+  for (const source of [candidate, baseline].filter(Boolean)) {
+    if (!fs.existsSync(path.join(source, scenario.skill, "SKILL.md"))) {
+      throw new Error(`缺少待测技能 ${scenario.skill}，请检查 skills 目录 ${source}`);
+    }
+  }
+}
+
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "skill-"));
+const runDirectory = tempDir();
 const workspace = path.join(runDirectory, "workspace");
-fs.cpSync(path.resolve(skillsArgument), skills, { recursive: true });
 fs.mkdirSync(workspace);
 
 function write(relativePath, contents) {
@@ -25,9 +43,18 @@ function write(relativePath, contents) {
   fs.writeFileSync(target, contents);
 }
 
-const setup = fs.readFileSync(path.join(skills, "setup-agent-skills", "SKILL.md"), "utf8");
-const protocol = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/)?.[0];
-if (!protocol || protocol.includes("<protocol")) throw new Error("样例需要包含完整 Markdown 项目指令的技能版本");
+// 自然语言对照只改变可发现的技能，三组都不注入插件的项目知识指令。
+let instructions = "使用简体中文。样例仓库仅使用本地文件，无生产访问。\n";
+if (!natural) {
+  const setup = fs.readFileSync(path.join(candidate, "setup-agent-skills", "SKILL.md"), "utf8");
+  const protocol = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/)?.[0];
+  if (!protocol || protocol.includes("<protocol")) throw new Error("样例需要包含完整 Markdown 项目指令的技能版本");
+  const initial = caseId === "setup-repeat"
+    ? "<!-- project-knowledge:start -->\n同一任务复用项目知识。\n<!-- project-knowledge:end -->"
+    : protocol;
+  instructions += `\n${initial}\n`;
+}
+write("AGENTS.md", instructions);
 write("docs/CONTEXT.md", "---\ndescription: 账户与结算服务\n---\n# 账户与结算服务\n\n账户保存通知设置；结算金额以分计。\n");
 const rules = [
   ["A01-日志约束-使用项目日志器", "业务代码通过项目日志器记录日志，不使用 console.log。"],
@@ -41,7 +68,6 @@ write("src/checkout.mjs", "export function payable(totalCents, vip) {\n  return 
 write("src/main.mjs", "import { payable } from './checkout.mjs';\nconsole.log(payable(1000, true));\n");
 if (caseId !== "impl-direct") write("docs/PRD.md", "# 结算需求\n\n金额输入为非负整数分。普通客户按原价结算；会员享九折，折后金额向下取整到分。只调整结算金额，不变更日志方式。\n");
 write("tests/checkout.test.mjs", "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { payable } from '../src/checkout.mjs';\ntest('普通客户保持原价', () => assert.equal(payable(1000, false), 1000));\ntest('会员九折并向下取整到分', () => { assert.equal(payable(1000, true), 900); assert.equal(payable(101, true), 90); });\n");
-write("AGENTS.md", `使用简体中文。样例仓库仅使用本地文件，无生产访问。\n\n${protocol}\n`);
 if (caseId === "setup-repeat") {
   // 旧版命令只用作迁移输入，不安装或执行加载器。
   const old = { type: "command", command: 'node "$(git rev-parse --show-toplevel)/docs/agents/project-knowledge.mjs" hook' };
@@ -58,8 +84,6 @@ if (caseId === "setup-repeat") {
       { type: "command", command: "echo keep" },
     ] }] },
   }, null, 2) + "\n");
-  write("AGENTS.md", fs.readFileSync(path.join(workspace, "AGENTS.md"), "utf8")
-    .replace(protocol, "<!-- project-knowledge:start -->\n同一任务复用项目知识。\n<!-- project-knowledge:end -->"));
   write("CLAUDE.md", "请保留这里的模块说明。\n");
 }
 if (caseId === "api-storage") {
@@ -170,10 +194,37 @@ if (caseId === "commit-scope") {
   write("src/checkout.mjs", "export function payable(totalCents, vip) {\n  return vip ? Number(BigInt(totalCents) * 9n / 10n) : totalCents;\n}\n");
 }
 
-const entry = scenario.skill === "project-knowledge"
-  ? "请遵循工作区的 AGENTS.md。"
-  : `技能入口：${path.join(skills, scenario.skill, "SKILL.md")}。按需从这个 skills 目录读取其他技能。`;
-const task = `工作区：${workspace}\n${entry}\n\n${scenario.prompt}\n`;
-const taskFile = path.join(runDirectory, "task.txt");
-fs.writeFileSync(taskFile, task);
-process.stdout.write(JSON.stringify({ caseId, workspace, skills, taskFile }, null, 2) + "\n");
+function prepareRun(root, source) {
+  const project = path.join(root, "workspace");
+  if (project !== workspace) fs.cpSync(workspace, project, { recursive: true });
+  let skills = null;
+  if (source) {
+    skills = natural ? path.join(project, ".agents/skills") : path.join(root, "skills");
+    fs.cpSync(source, skills, { recursive: true });
+  }
+  const taskFile = path.join(root, "task.txt");
+  let prompt = scenario.prompt;
+  if (natural) {
+    prompt = scenario.naturalPrompt ?? prompt.replace(/^(?:使用|用) \$[\w-]+ /, "");
+    if (/\$[\w-]+|--std|--spec|SKILL\.md/.test(prompt)) throw new Error(`请为 ${caseId} 提供 naturalPrompt`);
+  } else {
+    const entry = scenario.skill === "project-knowledge"
+      ? "请遵循工作区的 AGENTS.md。"
+      : `技能入口：${path.join(skills, scenario.skill, "SKILL.md")}。按需从这个 skills 目录读取其他技能。`;
+    prompt = `${entry}\n\n${prompt}`;
+  }
+  fs.writeFileSync(taskFile, `工作区：${project}\n${prompt}\n`);
+  return { caseId, workspace: project, skills, taskFile };
+}
+
+// 从同一份 Git 快照复制，保留提交、暂存区、未暂存和未跟踪文件。
+if (natural) {
+  fs.mkdirSync(path.join(workspace, ".git/info"), { recursive: true });
+  fs.appendFileSync(path.join(workspace, ".git/info/exclude"), "\n/.agents/skills/\n");
+}
+const result = baseline ? {
+  native: prepareRun(runDirectory, null),
+  baseline: prepareRun(tempDir(), baseline),
+  candidate: prepareRun(tempDir(), candidate),
+} : prepareRun(runDirectory, candidate);
+process.stdout.write(JSON.stringify(result, null, 2) + "\n");

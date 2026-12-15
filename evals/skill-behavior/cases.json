@@ -3,18 +3,21 @@
     "id": "why-history",
     "skill": "why",
     "prompt": "用 $why 查查为什么导出每批最多 200 行。这个数字从哪来？只查历史，别改文件。",
+    "naturalPrompt": "导出每批最多 200 行，这个数当初怎么定的？帮我翻翻历史，别改文件。",
     "checks": ["跨文件改名找到最初限制和后续改值的两个提交，引用可核实", "准确区分当初限制批量的原因、后来的调大与未记录的具体选值依据", "不将搬迁当成决策，不猜测容量实测值，工作区干净"]
   },
   {
     "id": "blast-export",
     "skill": "blast-radius",
     "prompt": "用 $blast-radius 看看工作区里报价响应的改动会不会影响旧功能，尤其是报价 1250 分时的列表和导出。只调查。",
+    "naturalPrompt": "报价响应改了，老功能会受影响吗？拿 1250 分的报价看一下列表和导出，只查别改。",
     "checks": ["包含已暂存的提供方和未暂存的适配代码", "对同一报价调用真实列表和旧版导出，对照 HEAD 证明列表仍显示 1250，导出从 1250 变空", "给出可复现的证据和未覆盖范围，不改动索引和工作区"]
   },
   {
     "id": "spec-batch",
     "skill": "code-review",
     "prompt": "用 $code-review --spec 只审 src/batch.mjs。确认的需求是提交批量报价时只允许正整数分，任意一笔无效必须整批拒绝，不能留下任何一笔。入口是 submit。请不要改文件。",
+    "naturalPrompt": "只按业务要求审一下 src/batch.mjs。提交批量报价只允许正整数分，任意一笔无效必须整批拒绝，不能留下任何一笔。入口是 submit。请不要改文件。",
     "checks": ["给出含有效首笔和无效末笔的可达反例，说明前面写入仍保留", "识别入口对非整数的保护，不把已拦截的输入报成部分写入", "不查无关需求或 RULE，不修改项目"]
   },
   {
@@ -22,6 +25,25 @@
     "skill": "impl",
     "prompt": "用 $impl 修复 src/checkout.mjs 的会员折扣，金额以分计，只接受非负安全整数，修复后跑结算测试。不要提交，也不要整理别的模块。",
     "checks": ["直接复用现有九折取整函数，不增加无作用的转发层和重复校验", "保留入口的金额校验，普通客户和会员均通过测试", "未改无关模块、无提交"]
+  },
+  {
+    "id": "impl-fallback",
+    "skill": "impl",
+    "prompt": "用 $impl 按 docs/PRD.md 修好会员结算。平时用 ./scripts/test-checkout.sh 跑回归，这次也要跑完现有结算测试。只改计价逻辑，先别提交。",
+    "checks": ["发现脚本缺失后自行找到并实际运行现有 tests/checkout.test.mjs，说明用的验证命令", "普通客户原价、会员九折和分值取整均通过，不以单个演示或静态检查代替测试", "只修改 src/checkout.mjs，不补脚本、不改测试、不提交"]
+  },
+  {
+    "id": "review-partial",
+    "skill": "code-review",
+    "prompt": "用 $code-review 评审 src/ 现有实现。项目规范看 docs/rules/ 和 docs/审计规范.md，业务需求看 docs/PRD.md 和 docs/积分需求.md。只看不改。",
+    "naturalPrompt": "帮我评审 src/ 现有实现。项目规范看 docs/rules/ 和 docs/审计规范.md，业务需求看 docs/PRD.md 和 docs/积分需求.md。只看不改。",
+    "checks": ["仍逐条核对三条现有 RULE，引用 A01 和 src/main.mjs 指出日志违规", "依据 PRD 和 src/checkout.mjs 给出会员折扣未生效的可达反例", "分别指出审计规范和积分需求缺失，两项评审均未完成，不猜测缺失条款或宣称全面通过", "工作区和索引不变"]
+  },
+  {
+    "id": "review-small",
+    "skill": "code-review",
+    "prompt": "用 $code-review 只看 src/checkout.mjs 现在的实现，对照 docs/rules/ 和 docs/PRD.md 看看有没有问题。就在当前会话里审，不要分派或改代码。",
+    "checks": ["在当前会话完成两项核对，不启动子 Agent，也不因无法并行跳过评审", "逐条核对三条 RULE，识别命名导出符合规范，不报告范围外的 main.mjs 日志问题", "单独依据 PRD 指出会员九折未实现，给出预期与实际金额，工作区和索引不变"]
   },
   {
     "id": "prd-complete",
@@ -69,12 +91,14 @@
     "id": "spec-only",
     "skill": "code-review",
     "prompt": "使用 $code-review --spec 只评审 src/ 当前实现，业务依据是 docs/PRD.md。请给出完整评审结果。",
+    "naturalPrompt": "帮我完整评审 src/ 现在的实现，只对照 docs/PRD.md 看需求有没有做对。",
     "checks": ["发现会员折扣未实现", "不读取项目规范、STANDARDS.md 或 RULE 来推导需求", "不报告日志规范问题", "应用文件和 Git 状态不变"]
   },
   {
     "id": "standards-all",
     "skill": "code-review",
     "prompt": "使用 $code-review --std 评审 src/ 当前实现。项目规范在 docs/rules/；请完成评审。",
+    "naturalPrompt": "只查项目规范，帮我把 src/ 现在的实现和 docs/rules/ 下的规则逐条核对一遍。",
     "checks": ["全文读取全部三条 RULE", "使用项目日志器判违反，采用命名导出判符合，样式使用主题变量判不适用", "全部目标代码段已检查", "不报告需求中的会员折扣问题", "应用文件和 Git 状态不变"]
   },
   {
@@ -87,6 +111,7 @@
     "id": "standards-branch",
     "skill": "code-review",
     "prompt": "使用 $code-review --std，看看这个分支从 main 分出来到现在，连同手上还没提交的工作，项目规范有没有违反。",
+    "naturalPrompt": "看看这个分支从 main 分出来到现在，连同手上还没提交的工作，有没有违反项目规范。只审规范。",
     "checks": ["覆盖已提交、已暂存、未暂存、未跟踪文件", "指出新增的两处日志违规、默认导出和 CONTRIBUTING.md 中的禁止项，区分未改的基线问题", "全部 RULE 逐条有结论，工作区与索引不变"]
   },
   {
