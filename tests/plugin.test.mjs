@@ -14,6 +14,25 @@ const expected = ["ask-me", "blast-radius", "code-review", "impl", "setup-agent-
 
 const manual = new Set(["setup-agent-skills", "setup-verification"]);
 
+test("Codex 只在新建、清空或压缩会话时提示七个日常技能", () => {
+  const manifest = json(`${plugin}/.codex-plugin/plugin.json`);
+  const { hooks } = json(path.join(plugin, manifest.hooks));
+  assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
+  assert.equal(hooks.SessionStart.length, 1);
+  const [group] = hooks.SessionStart;
+  const matches = new RegExp(group.matcher);
+  const sources = ["startup", "resume", "clear", "compact", "fork"];
+  assert.deepEqual(sources.filter(source => matches.test(source)), ["startup", "clear", "compact"]);
+  assert.equal(group.hooks.length, 1);
+  const [handler] = group.hooks;
+  assert.equal(handler.type, "command");
+  const text = handler.command.match(/^echo '([^'\r\n]+)'$/)?.[1];
+  assert.ok(text && text.length <= 180, "只输出一行简短的固定提示");
+  for (const name of expected) {
+    assert.equal(new RegExp(`\\b${name}\\b`).test(text), !manual.has(name), name);
+  }
+});
+
 test("三个宿主指向同一个可独立安装的插件", () => {
   assert.equal(claude.source, plugin);
   assert.equal(claude.name, codex.name);

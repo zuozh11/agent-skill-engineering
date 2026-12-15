@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|clear|compact)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '工程任务按需选用 agent-skill-engineering 技能，先读对应 SKILL.md。打磨方案用 ask-me，整理需求用 to-prd，设计接口与数据变更用 to-api。追溯设计缘由用 why，评估改动影响用 blast-radius。实现、修复、重构或提交用 impl，评审代码用 code-review。'"
+          }
+        ]
+      }
+    ]
+  }
+}
