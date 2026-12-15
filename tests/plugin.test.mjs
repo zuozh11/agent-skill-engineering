@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -26,11 +27,16 @@ test("Codex 只在新建、清空或压缩会话时提示七个日常技能", ()
   assert.equal(group.hooks.length, 1);
   const [handler] = group.hooks;
   assert.equal(handler.type, "command");
-  const text = handler.command.match(/^echo '([^'\r\n]+)'$/)?.[1];
-  assert.ok(text && text.length <= 180, "只输出一行简短的固定提示");
-  for (const name of expected) {
-    assert.equal(new RegExp(`\\b${name}\\b`).test(text), !manual.has(name), name);
-  }
+  const output = execSync(handler.command, {
+    cwd: root,
+    env: { ...process.env, PLUGIN_ROOT: path.resolve(root, plugin) },
+    encoding: "utf8",
+  });
+  const lines = expected.filter(name => !manual.has(name)).map(name => {
+    const file = fs.readFileSync(path.join(skills, name, "SKILL.md"), "utf8");
+    return name + ": " + file.match(/^description: (.+)$/m)[1];
+  });
+  assert.equal(output, lines.join("\n") + "\n");
 });
 
 test("三个宿主指向同一个可独立安装的插件", () => {
