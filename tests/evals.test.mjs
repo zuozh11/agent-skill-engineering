@@ -40,7 +40,8 @@ test("自然语言请求保留评审范围，隐藏技能入口与评分信息",
   assert.doesNotMatch(read(review.taskFile), /\$|--spec|SKILL\.md|会员折扣|技能入口/);
   assert.ok(fs.existsSync(path.join(review.workspace, ".agents/skills/code-review/SKILL.md")));
   assert.equal(git(review, "status", "--porcelain"), "");
-  for (const id of ["setup-repeat", "rule-proposal"]) {
+  assert.doesNotMatch(git(review, "log", "--format=%an %ae %s"), /eval|fixture|candidate|baseline/i);
+  for (const id of ["setup-repeat", "rule-proposal", "verify-create"]) {
     assert.throws(() => run(id, "--natural"), /仅适用于日常技能/);
   }
 });

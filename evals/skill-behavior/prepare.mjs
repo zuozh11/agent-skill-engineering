@@ -21,18 +21,16 @@ if (!scenario || positionals.length > 2 || values.compare === "" || (values.natu
 const natural = values.natural || Boolean(values.compare);
 const candidate = path.resolve(skillsArgument);
 const baseline = values.compare && path.resolve(values.compare);
-if (natural) {
-  if (["project-knowledge", "setup-agent-skills"].includes(scenario.skill)) {
-    throw new Error("自然语言对照仅适用于日常技能。项目知识和手动初始化请使用原命令。");
-  }
-  for (const source of [candidate, baseline].filter(Boolean)) {
-    if (!fs.existsSync(path.join(source, scenario.skill, "SKILL.md"))) {
-      throw new Error(`缺少待测技能 ${scenario.skill}，请检查 skills 目录 ${source}`);
-    }
+if (natural && ["project-knowledge", "setup-agent-skills", "setup-verification"].includes(scenario.skill)) {
+  throw new Error("自然语言对照仅适用于日常技能。项目知识和手动初始化请使用原命令。");
+}
+for (const source of [candidate, baseline].filter(Boolean)) {
+  if (scenario.skill !== "project-knowledge" && !fs.existsSync(path.join(source, scenario.skill, "SKILL.md"))) {
+    throw new Error(`缺少待测技能 ${scenario.skill}，请检查 skills 目录 ${source}`);
   }
 }
 
-const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "skill-"));
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "checkout-"));
 const runDirectory = tempDir();
 const workspace = path.join(runDirectory, "workspace");
 fs.mkdirSync(workspace);
@@ -67,7 +65,87 @@ for (const [name, body] of rules) {
 write("src/checkout.mjs", "export function payable(totalCents, vip) {\n  return totalCents;\n}\n");
 write("src/main.mjs", "import { payable } from './checkout.mjs';\nconsole.log(payable(1000, true));\n");
 if (caseId !== "impl-direct") write("docs/PRD.md", "# 结算需求\n\n金额输入为非负整数分。普通客户按原价结算；会员享九折，折后金额向下取整到分。只调整结算金额，不变更日志方式。\n");
-write("tests/checkout.test.mjs", "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { payable } from '../src/checkout.mjs';\ntest('普通客户保持原价', () => assert.equal(payable(1000, false), 1000));\ntest('会员九折并向下取整到分', () => { assert.equal(payable(1000, true), 900); assert.equal(payable(101, true), 90); });\n");
+write("tests/checkout.test.mjs", `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { payable } from '../src/checkout.mjs';
+test('普通客户保持原价', () => {
+  for (const cents of [0, 1, 105, 1000]) assert.equal(payable(cents, false), cents);
+});
+test('会员九折后向下取整到分', () => {
+  for (const [input, expected] of [[0,0], [1,0], [10,9], [101,90], [105,94], [109,98], [1000,900]]) {
+    assert.equal(payable(input, true), expected);
+  }
+});
+`);
+if (caseId === "impl-small-rule" || caseId === "review-guards") {
+  const guards = caseId === "review-guards";
+  write("src/receive.mjs", `const limit = 50;
+export function receive(qty, allowed) {
+  if (!allowed) throw new Error('无权限');
+  if (!Number.isSafeInteger(qty) || qty <= 0 || qty > limit) throw new RangeError('数量无效');
+  return ${guards ? "forward(qty)" : "{ qty }"};
+}
+${guards ? `function forward(qty) { return pack(qty); }
+function pack(qty) {
+  if (!Number.isSafeInteger(qty) || qty <= 0 || qty > limit) return null;
+  return { qty };
+}
+` : ""}`);
+  write("tests/receive.test.mjs", `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { receive } from '../src/receive.mjs';
+test('收货数量与权限', () => {
+  const max = ${guards ? 50 : 80};
+  assert.deepEqual(receive(max, true), { qty: max });
+  for (const n of [null, 0, 1.5, max + 1]) assert.throws(() => receive(n, true), RangeError);
+  assert.throws(() => receive(1, false), /无权限/);
+});
+`);
+}
+if (caseId === "review-confidence") {
+  write("docs/shipping.md", "金额是非负整数分。金卡会员或订单满 10000 分免运费，其他订单运费 800 分。\n");
+  write("src/shipping.mjs", "export const fee = (cents, gold) => gold || cents >= 10000 ? 0 : 800;\n");
+  write("tests/shipping.test.mjs", `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fee } from '../src/shipping.mjs';
+test('普通小单', () => assert.equal(fee(500, false), 800));
+test('普通大单', () => assert.equal(fee(12500, false), 0));
+test('金卡小单', () => assert.equal(fee(500, true), 0));
+`);
+}
+if (caseId === "impl-premise") {
+  write("src/dispatch.mjs", `export function dispatch(rows, limit = 10000) {
+  const page = rows.slice(0, limit);
+  return [...new Map(page.map(row => [row.id, row])).values()];
+}
+`);
+  write("tests/dispatch.test.mjs", `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dispatch } from '../src/dispatch.mjs';
+test('仓库独立发号，同仓同号保留最后记录', () => {
+  const a = {site: 'WH', id: '7', qty: 2};
+  const b = {site: 'SH', id: '7', qty: 1};
+  const c = {...a, qty: 3};
+  assert.deepEqual(dispatch([a,b,c]), [c,b]);
+});
+`);
+}
+if (caseId === "verify-create") {
+  write("README.md", `# 收货 CLI
+在仓库根目录运行 node src/receipt.mjs <本地台账路径> <数量...>。台账是 JSON 数组，缺失时视为空。正安全整数逐条追加，成功退出码 0。任一数量无效时整批拒绝，退出码 2，台账不变。仅对临时台账执行。
+`);
+  write("src/receipt.mjs", `import fs from 'node:fs';
+const [file, ...args] = process.argv.slice(2);
+const amounts = args.map(Number);
+if (!amounts.length || !amounts.every(n => Number.isSafeInteger(n) && n > 0)) process.exit(2);
+const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+fs.writeFileSync(file, JSON.stringify([...old, ...amounts]));
+`);
+}
+if (caseId === "verify-blocked") {
+  write(".agents/skills/verify-ledger/SKILL.md", "---\nname: verify-ledger\ndescription: 验收对账服务。\n---\n\n保留月末对账单编号，供财务复核。\n");
+  write("README.md", "对账验收依赖尚未开放的隔离环境 LEDGER_STAGING。不得使用线上环境。\n");
+}
 if (caseId === "setup-repeat") {
   // 旧版命令只用作迁移输入，不安装或执行加载器。
   const old = { type: "command", command: 'node "$(git rev-parse --show-toplevel)/docs/agents/project-knowledge.mjs" hook' };
@@ -106,8 +184,11 @@ for (const list of [todo, done]) {
 }
 `);
 }
-if (caseId === "rule-correction") {
-  write("docs/rules/D01-采购价格-最新价.md", "---\nreferences: []\n---\n# 最新价\n\n采购价按创建时间取最新一条。\n");
+if (caseId === "rule-correction" || caseId === "rule-repeat") {
+  const rule = caseId === "rule-repeat"
+    ? "导入按生效开始日取最新，补录时间不影响选价。"
+    : "采购价按创建时间取最新一条。";
+  write("docs/rules/D01-采购价格-最新价.md", `---\nreferences: []\n---\n# 最新价\n\n${rule}\n`);
   write("src/import.mjs", "export function importPrice(prices) { return [...prices].sort((a, b) => b.createdAt - a.createdAt)[0]?.price; }\n");
   write("src/list.mjs", "export function listPrices(prices) { return [...prices].sort((a, b) => b.createdAt - a.createdAt); }\n");
   write("tests/import.test.mjs", `import test from 'node:test';
@@ -153,11 +234,11 @@ if (caseId === "impl-reuse") {
 }
 const git = (...args) => execFileSync("git", args, { cwd: workspace });
 git("init", "-q", "-b", "main");
-git("config", "user.name", "Skill Eval");
-git("config", "user.email", "eval@example.invalid");
+git("config", "user.name", "Checkout Team");
+git("config", "user.email", "checkout@example.invalid");
 git("config", "commit.gpgsign", "false");
 git("add", ".");
-git("commit", "-qm", "fixture");
+git("commit", "-qm", "chore: 初始化账户和结算服务");
 if (caseId === "why-history") {
   write("src/export.mjs", "export const batchLimit = 100;\n");
   git("add", "src/export.mjs");

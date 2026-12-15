@@ -1,0 +1,6 @@
+interface:
+  display_name: "Setup Verification"
+  short_description: "为当前应用生成项目验收技能，从真实入口复跑成功路径和反例"
+  default_prompt: "用 $setup-verification 为当前应用创建或更新项目验收技能，并按成稿复跑。"
+policy:
+  allow_implicit_invocation: false
