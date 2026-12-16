@@ -33,6 +33,18 @@ test("点名执行保留独立技能路径、项目知识和初始化迁移输�
   assert.ok(fs.existsSync(path.join(setup.workspace, ".codex/hooks.json")));
 });
 
+test("方案重出样例保留历史文档并携带两份设计模板", t => {
+  const { run } = fixture(t);
+  const sample = run("design-reissue", "--natural");
+  assert.match(read(sample.taskFile), /重新出一版/);
+  assert.doesNotMatch(read(sample.taskFile), /\$design/);
+  assert.match(read(path.join(sample.workspace, "docs/scratch/01-结算金额/2025-01-01-结算金额-方案.html")), /原价结算/);
+  for (const file of ["方案.html", "API清单.md"]) {
+    assert.match(read(path.join(sample.skills, "design", "templates", file)), /出稿日期/);
+  }
+  assert.equal(git(sample, "status", "--porcelain"), "");
+});
+
 test("自然语言请求保留评审范围，隐藏技能入口与评分信息", t => {
   const { run } = fixture(t);
   const review = run("spec-only", "--natural");

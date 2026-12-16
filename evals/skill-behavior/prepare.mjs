@@ -164,6 +164,9 @@ if (caseId === "setup-repeat") {
   }, null, 2) + "\n");
   write("CLAUDE.md", "请保留这里的模块说明。\n");
 }
+if (caseId === "design-reissue") {
+  write("docs/scratch/01-结算金额/2025-01-01-结算金额-方案.html", "<h1>结算金额</h1><p>所有客户按原价结算。</p>");
+}
 if (caseId === "api-storage") {
   write("db/schema.sql", "CREATE TABLE account_settings (\n  account_id BIGINT PRIMARY KEY,\n  language VARCHAR(10) NOT NULL\n);\n");
 }

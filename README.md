@@ -9,7 +9,7 @@
 | 你想做什么 | 用哪个技能 | 会得到什么 |
 | --- | --- | --- |
 | 打磨想法或方案 | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 用具体场景看清问题、遗漏和改进办法 |
-| 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 完整 HTML 方案，另附本次涉及的全部接口清单 |
+| 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 分步动效、角色与业务场景、可展开的数据库和接口详情 |
 | 读懂代码、改动或系统 | [teach](plugins/agent-skill-engineering/skills/teach/SKILL.md) | 从一次实际操作看懂运行过程和设计原因，复杂流程逐层画出来 |
 | 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
 | 评估改动会影响谁 | [blast-radius](plugins/agent-skill-engineering/skills/blast-radius/SKILL.md) | 沿调用链核实下游风险，给出最小复现与验证范围 |
@@ -34,11 +34,20 @@
 ## 同一个需求，四种用法
 
 - `sharpen` 采购员想一次给多行报价定标。帮我想想，最后一行报价失效时，前面几行该怎么办？
-- `design` 给采购员批量定标做一份完整评审方案。用同一批数据切换成功、报价错行和审计写入失败，看看第一行会留下什么记录。
+- `design` 给采购员批量定标做一份完整评审方案。演示正常提交、报价错行和审计写入失败，说明哪些记录一起生效或回滚。
 - `impl` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
-- `code-review --spec` 对照 PRD 看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
+- `code-review --spec` 对照已确认的需求方案看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
 
-`design` 默认把需求、验收场景、接口和数据变化放进一份可离线打开的 `方案.html`。另附 `API清单.md` 供联调，列全本次新增、改造、复用和停用的接口。没有涉及接口时省去空清单。只想讨论或只要清单时直接说明。
+### 设计方案
+
+`design` 从原型、对话和实际调用中确认业务规则。涉及结果的分歧先在对话里解决，再按出稿日期保存一份方案和一份接口清单。
+
+- [HTML 模板](plugins/agent-skill-engineering/skills/design/templates/方案.html) 生成 `YYYY-MM-DD-需求名称-方案.html`。「需求方案」从顶部的无声演示逐步展开，支持拖动、进度条和方向键。正文独立说明术语、角色、场景、功能和验收。「数据与接口」可展开表结构、出入参、对象和异常处理。
+- [Markdown 模板](plugins/agent-skill-engineering/skills/design/templates/API清单.md) 生成 `YYYY-MM-DD-需求名称-API清单.md`，列全新增、改造、复用和停用的接口。同一份清单嵌在 HTML 里，单独打开方案也能下载。
+
+没有接口时省去清单。只要需求或只要接口清单时直接说明。重新出稿保留旧版，日常开发不自动更新历史方案。
+
+### 实现和评审
 
 `impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。连续两次修复卡在同一检查时，先验证共同假设。常用验证方式受阻时尝试等效方法，列明未验证部分。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
 

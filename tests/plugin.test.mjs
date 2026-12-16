@@ -91,11 +91,21 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
   }
 });
 
-test("技能只分发 Markdown、授权文件和宿主说明，项目指令可直接使用", () => {
+test("设计技能随安装包提供两份模板，其他技能仍只分发文档与宿主说明", () => {
+  const design = path.join(skills, "design");
+  const guide = fs.readFileSync(path.join(design, "SKILL.md"), "utf8");
+  for (const name of ["方案.html", "API清单.md"]) {
+    assert.ok(guide.includes(`(./templates/${name})`));
+    assert.ok(fs.statSync(path.join(design, "templates", name)).size > 0);
+  }
   for (const file of fs.readdirSync(skills, { recursive: true, withFileTypes: true })) {
     if (file.isDirectory()) continue;
+    if (path.join(file.parentPath ?? file.path, file.name) === path.join(design, "templates", "方案.html")) continue;
     assert.ok(file.name.endsWith(".md") || ["openai.yaml", "LICENSE"].includes(file.name), file.name);
   }
+});
+
+test("项目指令可直接使用", () => {
   const setup = fs.readFileSync(path.join(skills, "setup-agent-skills/SKILL.md"), "utf8");
   const blocks = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/g);
   assert.equal(blocks?.length, 1);

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{需求名称}} · {{出稿日期}}</title>
+<style>
+  * { box-sizing: border-box }
+  :root {
+    --ink:#15182d; --sub:#535974; --line:#e2e4ef; --blue:#3449ed;
+    --light:#f3f5ff; --warm:#c44521; scroll-padding-top:94px;
+  }
+  body { margin:0; color:var(--ink); font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif }
+  button,a { font:inherit; color:inherit; text-decoration:none; cursor:pointer }
+  button { padding:0; border:0; background:none }
+  button:disabled { opacity:.38; cursor:default }
+  a:hover,button:enabled:hover,summary:hover { color:var(--blue) }
+  :focus-visible { outline:3px solid #ff9166; outline-offset:4px }
+  [hidden] { display:none!important }
+  .wrap { max-width:1230px; padding:0 42px; margin:auto }
+  header { position:sticky; top:0; background:#fffffff7; z-index:5; border-bottom:1px solid var(--line) }
+  .bar,nav,.row,.controls,summary { display:flex; align-items:center; gap:16px }
+  .bar,.row { justify-content:space-between }
+  .bar nav:has(:only-child) { display:none }
+  .bar { min-height:68px; font-weight:600 }
+  nav { gap:36px; align-self:stretch }
+  nav button { color:var(--sub); border-bottom:3px solid transparent; padding-top:3px }
+  nav [aria-selected=true] { color:var(--blue); border-color:currentColor }
+  header a,small,time,aside { color:var(--sub); font-size:14px; font-weight:400 }
+  main { padding:32px 0 88px; overflow-wrap:anywhere }
+  .row { flex-wrap:wrap; gap:8px }
+  h1,h2,h3,h4,p { margin:0 }
+  h1,h2,h3 { line-height:1.4 }
+  h1 { font-size:36px; letter-spacing:-1px }
+  h2 { font-size:27px; margin-bottom:18px }
+  h3 { font-size:19px; margin:24px 0 8px }
+  h4 { margin:18px 0 8px }
+  p { color:var(--sub); margin:8px 0 14px }
+  p strong { color:var(--ink) }
+  section { margin-bottom:42px }
+  :target { scroll-margin-top:12px }
+  h3:target,dt:target { background:var(--light) }
+
+  /* 每次只展示一个步骤。图内元素用 --delay 控制进入顺序。 */
+  .demo { margin:22px 0 45px; padding:26px 4% 22px; background:linear-gradient(115deg,#f3f5ff,#f8f9ff); border-radius:20px; overflow:hidden }
+  #frame { display:grid; grid-template-columns:40% 56%; gap:4%; align-items:center; touch-action:pan-y pinch-zoom; cursor:grab; user-select:none; -webkit-user-select:none }
+  #frame:active { cursor:grabbing }
+  .label { color:var(--blue); font-size:13px; font-weight:650; letter-spacing:2px }
+  .copy h2 { font-size:clamp(28px,3vw,43px); line-height:1.32; margin:14px 0 }
+  .copy p { font-size:17px; margin:0 }
+  .visual { width:100%; display:block; background-image:radial-gradient(#354ecc1a .8px,transparent 1px); background-size:22px 22px }
+  .visual text { font:600 21px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; text-anchor:middle; dominant-baseline:central; fill:var(--ink) }
+  .visual .state { font-size:18px; fill:var(--blue) }
+  .visual .exception { fill:var(--warm) }
+  .sheet { fill:white; filter:drop-shadow(0 7px 7px #2026681c) }
+  .arrive { animation:rise .55s var(--delay,0s) both }
+  .wire { fill:none; stroke:var(--blue); stroke-width:3; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw .8s var(--delay,.45s) both }
+  .wire.alt { stroke:var(--warm) }
+  @keyframes rise { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:none } }
+  @keyframes draw { to { stroke-dashoffset:0 } }
+  .controls { margin-top:8px }
+  #rail { display:flex; align-items:center; gap:6px; height:36px; flex:1; max-width:280px; cursor:pointer; touch-action:none }
+  #rail i { height:4px; border-radius:3px; background:#d6dcf1; flex:1; pointer-events:none }
+  #rail .done { background:var(--blue) }
+  #count { margin-right:auto; font-variant-numeric:tabular-nums }
+  .controls button { background:white; color:var(--blue); font-size:15px; font-weight:600; padding:9px 17px; border-radius:8px }
+  #next { color:white; background:var(--blue); min-width:115px }
+  #next:hover { background:#1c2ebe }
+  @media(prefers-reduced-motion:reduce),print {
+    .arrive,.wire { animation:none; stroke-dashoffset:0 }
+  }
+
+  .page { display:grid; grid-template-columns:180px minmax(0,1fr); gap:6%; padding:0 3% }
+  aside { position:sticky; top:110px; align-self:start }
+  aside a { display:block; padding:5px 0 }
+  aside span,.case .row span { font:12px Menlo,monospace; color:#78809c; margin-right:12px }
+  dl { margin:0 }
+  dl>div { display:grid; grid-template-columns:148px minmax(0,1fr); gap:15px; padding:13px 0; border-top:1px solid var(--line) }
+  dt { font-weight:600 }
+  dd { margin:0; color:var(--sub) }
+  .case { padding:17px 0; border-top:1px solid var(--line) }
+  .case .row b { font-size:17px }
+  .case .row a,#accept a { font-size:14px; color:var(--blue) }
+  .case dl { margin-top:9px }
+  .case dl>div { grid-template-columns:94px 1fr; padding:3px 0; border:0 }
+  .case dt { font:600 14px/2 Menlo,monospace; color:var(--blue) }
+  .case dd a { color:var(--ink) }
+  .sequence { padding:14px 18px; background:var(--light); font-size:15px; border-radius:10px; margin:12px 0 }
+  .sequence b { color:var(--blue); margin-right:10px }
+  #tech { max-width:890px; margin:auto }
+  #tech section { margin-top:32px }
+  pre,code,td:first-child { font:13px/1.65 Menlo,monospace; color:#344078; white-space:pre-wrap; overflow-wrap:anywhere }
+  pre { background:#171b35; color:#f4f5ff; padding:21px 24px; border-radius:12px }
+  details { border-top:1px solid var(--line); padding-bottom:0 }
+  details[open] { padding-bottom:16px }
+  summary { display:grid; grid-template-columns:minmax(145px,30%) minmax(0,1fr) 16px; padding:16px 0; list-style:none; cursor:pointer }
+  summary::-webkit-details-marker { display:none }
+  summary:after { content:'＋'; margin-left:auto; color:var(--blue) }
+  details[open]>summary:after { content:'−' }
+  details details { background:#f7f8fc; padding:0 14px; border:1px solid var(--line); border-radius:9px; margin-top:12px }
+  .scroll { overflow:auto; max-height:490px; border:1px solid var(--line); border-radius:8px }
+  table { width:100%; text-align:left; font-size:14px; border-collapse:separate; border-spacing:0; table-layout:fixed; background:white; line-height:1.55 }
+  td,th { padding:11px; overflow-wrap:anywhere; vertical-align:top; border-bottom:1px solid var(--line) }
+  th { position:sticky; top:0; background:#eef0fc; color:#363e72 }
+  th:first-child { width:29% }
+  .failure { background:#fff5ee; padding:12px 16px; font-size:14px }
+  @media(max-width:890px){
+    .wrap { padding:0 22px }
+    .page { display:block; padding:0 2% }
+    aside { display:none }
+    nav { gap:18px }
+    .bar { font-size:14px }
+  }
+  @media(max-width:700px){
+    .wrap { padding:0 16px }
+    .bar:has(nav :only-child) { grid-template-rows:46px; min-height:46px }
+
+    .bar { display:grid; grid-template-columns:1fr auto; grid-template-rows:46px 44px; gap:0 }
+    nav { grid-row:2; grid-column:1/-1; gap:24px }
+    html { scroll-padding-top:105px }
+    main { padding-top:19px }
+    h1 { font-size:28px }
+    h2 { font-size:23px }
+    .demo { padding:18px 17px; margin-bottom:30px }
+    #frame { display:block }
+    .copy { min-height:148px }
+    .copy h2 { margin:5px 0; font-size:26px }
+    .copy p { font-size:15px }
+    .visual { max-width:440px; margin:auto }
+    .controls { display:grid; grid-template-columns:1fr auto; gap:8px }
+    #prev { justify-self:start }
+    #count { justify-self:end; margin:0 }
+    dl>div { grid-template-columns:102px 1fr; gap:8px }
+    .case dl>div { grid-template-columns:75px 1fr }
+    .case dt { font-size:13px }
+    summary { grid-template-columns:1fr 20px; gap:4px }
+    summary code { grid-row:2; grid-column:1/-1 }
+    table { min-width:555px }
+  }
+  @media print {
+    header,aside,.demo { display:none }
+    main[hidden],.page { display:block!important }
+    .scroll { max-height:none; overflow:visible }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <strong>{{业务模块}}</strong>
+    <nav role="tablist" aria-label="方案内容">
+      <button role="tab" id="business" aria-controls="read" aria-selected="true">需求方案</button>
+      <button role="tab" id="technical" aria-controls="tech" aria-selected="false">数据与接口</button>
+    </nav>
+    <a download="{{文件名前缀}}-API清单.md" href="data:text/markdown;charset=utf-8;base64,{{清单Base64}}">API 清单 ↓</a>
+  </div>
+</header>
+
+<div class="wrap">
+<main id="read" role="tabpanel" aria-labelledby="business">
+  <div class="row"><h1>{{需求名称}}</h1><time datetime="{{出稿日期}}">出稿日期　{{出稿日期}}</time></div>
+
+  <!-- 按操作复制 template。每步只增加一个变化。可替换 SVG 为真实控件、状态迁移或数据写入示意。 -->
+  <div class="demo">
+    <div id="frame" aria-live="polite"></div>
+    <div class="controls">
+      <div id="rail" role="slider" aria-label="切换演示步骤" aria-valuemin="1" tabindex="0"></div>
+      <small id="count"></small>
+      <button id="prev">← 上一步</button>
+      <button id="next">下一步 →</button>
+    </div>
+    <template class="step">
+      <div class="copy">
+        <div class="label">{{业务阶段}}</div>
+        <h2>{{动作与结果}}</h2>
+        <p>{{谁在什么条件下操作，系统随后发生的变化}}</p>
+      </div>
+      <svg class="visual" viewBox="0 0 640 355" role="img" aria-label="{{动作与状态变化}}">
+        <g class="arrive">
+          <rect class="sheet" x="25" y="96" width="238" height="164" rx="18"/>
+          <text x="144" y="151">{{业务对象}}</text>
+          <text class="state" x="144" y="207">{{初始状态}}</text>
+        </g>
+        <path class="wire" d="M263 178H373" pathLength="1"/>
+        <text class="arrive state" x="318" y="151" style="--delay:.6s">{{操作}}</text>
+        <g class="arrive" style="--delay:1.2s">
+          <rect class="sheet" x="373" y="96" width="242" height="164" rx="18"/>
+          <text x="494" y="151">{{处理对象}}</text>
+          <text class="state" x="494" y="207">{{生效结果}}</text>
+        </g>
+      </svg>
+    </template>
+    <template class="step">
+      <div class="copy">
+        <div class="label">{{分支或异常}}</div>
+        <h2>{{决定结果的条件}}</h2>
+        <p>{{同一操作在不同条件下的结果和恢复方式}}</p>
+      </div>
+      <svg class="visual" viewBox="0 0 640 355" role="img" aria-label="{{两条路径的区别}}">
+        <g class="arrive">
+          <rect class="sheet" x="25" y="96" width="238" height="164" rx="18"/>
+          <text x="144" y="151">{{业务对象}}</text>
+          <text class="state" x="144" y="207">{{初始状态}}</text>
+        </g>
+        <path class="wire" d="M263 178H318V90H373" pathLength="1"/>
+        <g class="arrive" style="--delay:1.2s">
+          <rect class="sheet" x="373" y="29" width="242" height="122" rx="18"/>
+          <text x="494" y="66">{{正常条件}}</text>
+          <text class="state" x="494" y="113">{{生效结果}}</text>
+        </g>
+        <path class="wire alt" d="M263 178H318V266H373" pathLength="1" style="--delay:2.2s"/>
+        <g class="arrive" style="--delay:3s">
+          <rect class="sheet" x="373" y="205" width="242" height="122" rx="18"/>
+          <text x="494" y="242">{{分支条件}}</text>
+          <text class="state exception" x="494" y="289">{{保留或撤回的内容}}</text>
+        </g>
+      </svg>
+    </template>
+  </div>
+  <div class="page">
+    <aside aria-label="需求目录"></aside>
+    <article>
+      <section id="terms">
+        <h2>业务术语</h2>
+        <dl><div><dt>{{术语}}</dt><dd>{{业务含义和适用边界}}</dd></div></dl>
+      </section>
+      <section id="roles">
+        <h2>参与角色</h2>
+        <dl><div><dt id="role-1">{{角色名称}}</dt><dd>{{职责、可操作范围及限制}}</dd></div></dl>
+      </section>
+      <section id="stories">
+        <h2>业务场景</h2>
+        <!-- 每个场景复制一份 case，修改角色和功能锚点。角色名称自动取自对应 dt。 -->
+        <div class="case">
+          <div class="row"><b>{{场景名称}}</b><a href="#feature-1">功能说明 ↗</a></div>
+          <dl>
+            <div><dt>AS A</dt><dd><a href="#role-1"></a></dd></div>
+            <div><dt>I WANT</dt><dd>{{操作目标}}</dd></div>
+            <div><dt>SO THAT</dt><dd>{{直接业务收益}}</dd></div>
+          </dl>
+        </div>
+      </section>
+      <!-- 按业务能力复制 section。不同角色、动作与状态沿用相同名称。 -->
+      <section id="capability-1">
+        <h2>{{业务能力}}</h2>
+        <p>{{本次范围、现状与目标差异}}</p>
+        <div class="sequence"><b>{{入口}}</b>{{操作 → 处理 → 生效结果}}</div>
+        <h3 id="feature-1">{{功能点}}</h3>
+        <p>{{操作人、触发条件、权限、可见可编辑范围和输入规则}}</p>
+        <p>{{各端职责、状态变化、生效时点及办理结果}}</p>
+        <p>{{异常、重复操作、重试或恢复时保留的内容}}</p>
+      </section>
+      <section id="accept">
+        <h2>验收条件</h2>
+        <dl>
+          <div><dt><a href="#feature-1">{{功能点}} ↗</a></dt><dd>{{前置条件、操作与可观察结果}}</dd></div>
+        </dl>
+      </section>
+    </article>
+  </div>
+</main>
+
+<main id="tech" role="tabpanel" aria-labelledby="technical" hidden>
+  <div class="row"><h1>数据与接口</h1><small>{{需求名称}}　/　{{出稿日期}}</small></div>
+  <p>{{涉及的系统、复用点和本次变更范围}}</p>
+  <section>
+    <h2>数据模型</h2>
+    <pre>{{业务对象、主标识和关联关系图}}</pre>
+    <dl>
+      <div><dt>{{业务动作}}</dt><dd>{{数据来源、归属、读写位置和对应字段}}</dd></div>
+      <div><dt>{{状态变化}}</dt><dd>{{提交前 → 成功后或失败后，写入与回滚边界}}</dd></div>
+    </dl>
+  </section>
+
+  <!-- 有数据库设计时按库表复制详情。复用只写相关结构，不涉及则删除。 -->
+  <section>
+    <h2>数据库设计</h2>
+    <p>{{建库、建表、改表或复用范围，改动原因和影响}}</p>
+    <details>
+      <summary><b>{{业务表名与变更类型}}</b><code>{{库名.表名}}</code></summary>
+      <p>{{表用途、主键、关联键和关系基数}}</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>列名</th><th>变更前</th><th>目标类型与约束</th><th>对象字段与含义</th></tr></thead>
+          <tbody><tr><td>{{列名}}</td><td>{{原定义}}</td><td>{{类型、长度、精度、非空、默认值}}</td><td>{{字段映射、单位与用途}}</td></tr></tbody>
+        </table>
+      </div>
+      <p>{{索引及列顺序、唯一性、外键和业务约束}}</p>
+      <p>{{存量数据、回填顺序、新数据默认行为、兼容与回退影响}}</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>接口设计</h2>
+    <div class="sequence"><b>{{场景名称}}</b>{{调用顺序、关键标识传递和本地操作}}</div>
+    <p>{{调用方、公共约定和内部处理边界}}</p>
+    <!-- 与 API 清单同序。按接口复制 details，按字段复制 tr。 -->
+    <h3>{{业务分组}}</h3>
+    <details>
+      <summary><b>{{编号、业务名和变化类型}}</b><code>{{METHOD}} {{路径}}</code></summary>
+      <p>{{调用方、权限、触发条件、改动点和请求响应格式}}</p>
+      <h4>入参</h4>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>位置与字段</th><th>类型</th><th>必填条件</th><th>来源与约束</th></tr></thead>
+          <tbody><tr><td>{{位置、字段路径}}</td><td>{{类型}}</td><td>{{必填或条件}}</td><td>{{来源、长度、单位、枚举、默认值与关联关系}}</td></tr></tbody>
+        </table>
+      </div>
+      <h4>出参</h4>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>返回条件</th><th>含义与用途</th></tr></thead>
+          <tbody><tr><td>{{字段路径}}</td><td>{{类型}}</td><td>{{条件、可空性或分页规则}}</td><td>{{内容与后续用途}}</td></tr></tbody>
+        </table>
+      </div>
+      <details>
+        <summary><b>对象字段</b><code>{{对象名}}</code></summary>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>字段路径</th><th>类型</th><th>输入及返回条件</th><th>含义与约束</th></tr></thead>
+            <tbody><tr><td>{{嵌套字段}}</td><td>{{类型}}</td><td>{{条件}}</td><td>{{层级、归属、取值和约束}}</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+      <p>{{成功结果、状态变化、重复调用与数据一致性}}</p>
+      <p class="failure"><strong>异常处理　</strong>{{失败条件、错误码和提示、数据影响与调用方处理}}</p>
+    </details>
+  </section>
+</main>
+</div>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const number = n => String(n).padStart(2, '0');
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const offsets = [0, 0];
+  let active = 0;
+
+  function switchTab(index) {
+    offsets[active] = scrollY;
+    active = index;
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('aria-selected', i === active);
+      byId(tab.getAttribute('aria-controls')).hidden = i !== active;
+    });
+    scrollTo(0, offsets[active]);
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => switchTab(i);
+    tab.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const next = (i + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+      switchTab(next);
+      tabs[next].focus();
+    };
+  });
+
+  document.querySelectorAll('article section').forEach((section, i) => {
+    const link = document.createElement('a');
+    link.href = '#' + section.id;
+    const index = document.createElement('span');
+    index.textContent = number(i + 1);
+    link.append(index, section.querySelector('h2').textContent);
+    document.querySelector('aside').append(link);
+  });
+  document.querySelectorAll('.case').forEach((story, i) => {
+    const role = story.querySelector('dd a');
+    role.textContent = byId(role.hash.slice(1)).textContent;
+    story.querySelector('b').prepend(number(i + 1) + '　');
+  });
+
+  const steps = [...document.querySelectorAll('template.step')];
+  const frame = byId('frame'), rail = byId('rail');
+  let page = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function go(index) {
+    const target = Math.max(0, Math.min(steps.length - 1, index));
+    const side = Math.sign(target - page);
+    if (!side && frame.hasChildNodes()) return;
+    page = target;
+    frame.replaceChildren(steps[page].content.cloneNode(true));
+    if (side && !reduced.matches) {
+      frame.animate([{transform:'translateX(' + side * 9 + '%)', opacity:.25}, {transform:'none', opacity:1}], {duration:300, easing:'ease-out'});
+    }
+    [...rail.children].forEach((bar, i) => bar.classList.toggle('done', i <= page));
+    rail.setAttribute('aria-valuenow', page + 1);
+    rail.setAttribute('aria-valuetext', frame.querySelector('h2').textContent);
+    byId('count').textContent = number(page + 1) + ' / ' + number(steps.length);
+    byId('prev').disabled = page === 0;
+    byId('next').textContent = page === steps.length - 1 ? '从头查看 ↻' : '下一步 →';
+  }
+  if (steps.length) {
+    rail.setAttribute('aria-valuemax', steps.length);
+    steps.forEach(() => rail.append(document.createElement('i')));
+    byId('prev').onclick = () => go(page - 1);
+    byId('next').onclick = () => go((page + 1) % steps.length);
+    document.querySelector('.controls').hidden = steps.length === 1;
+    go(0);
+  } else {
+    document.querySelector('.demo').hidden = true;
+  }
+  document.addEventListener('keydown', event => {
+    if (active || !steps.length || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    go(page + (event.key === 'ArrowRight' ? 1 : -1));
+  });
+
+  let start;
+  frame.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    frame.setPointerCapture(e.pointerId);
+    start = {x:e.clientX, y:e.clientY, id:e.pointerId};
+  };
+  frame.onpointermove = e => {
+    if (start?.id !== e.pointerId) return;
+    const dx = e.clientX - start.x;
+    if (Math.abs(dx) > Math.abs(e.clientY - start.y)) {
+      frame.style.transform = 'translateX(' + Math.min(115, Math.max(-115, dx * .55)) + 'px)';
+    }
+  };
+  function release(e) {
+    if (start?.id !== e.pointerId) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    start = null;
+    const previous = frame.style.transform;
+    frame.style.transform = '';
+    const target = page - Math.sign(dx);
+    if (e.type === 'pointerup' && Math.abs(dx) > Math.min(85, frame.clientWidth * .17)
+        && Math.abs(dx) > 1.3 * Math.abs(dy) && target >= 0 && target < steps.length) {
+      go(target);
+    } else if (previous && !reduced.matches) {
+      frame.animate([{transform:previous}, {transform:'none'}], {duration:170});
+    }
+  }
+  frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = release;
+  function jump(e) {
+    const rect = rail.getBoundingClientRect();
+    go(Math.floor((e.clientX - rect.left) * steps.length / rect.width));
+  }
+  rail.onpointerdown = e => {
+    if (e.isPrimary && e.button === 0) {
+      rail.setPointerCapture(e.pointerId);
+      jump(e);
+    }
+  };
+  rail.onpointermove = rail.onpointerup = e => {
+    if (rail.hasPointerCapture(e.pointerId)) jump(e);
+  };
+</script>
+</body>
+</html>
