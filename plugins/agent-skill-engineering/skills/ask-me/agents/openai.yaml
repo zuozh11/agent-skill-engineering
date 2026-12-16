@@ -1,3 +1,0 @@
-interface:
-  display_name: "Ask Me"
-  short_description: "只问影响结果的选择，复杂决策按依赖分轮确认"

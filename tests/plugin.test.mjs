@@ -11,7 +11,7 @@ const [codex] = json(".agents/plugins/marketplace.json").plugins;
 const [claude] = json(".claude-plugin/marketplace.json").plugins;
 const plugin = codex.source.path;
 const skills = path.join(root, plugin, "skills");
-const expected = ["ask-me", "blast-radius", "code-review", "impl", "setup-agent-skills", "setup-verification", "to-api", "to-prd", "why"];
+const expected = ["blast-radius", "code-review", "impl", "setup-agent-skills", "setup-verification", "sharpen", "to-api", "to-prd", "why"];
 
 const manual = new Set(["setup-agent-skills", "setup-verification"]);
 
