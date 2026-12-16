@@ -1,7 +1,7 @@
 {
   "name": "agent-skill-engineering",
   "version": "3.6.1",
-  "description": "七个日常技能支持需求讨论、PRD、接口与数据库方案、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
+  "description": "六个日常技能支持打磨想法、方案设计、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
   "author": {
     "name": "zuozhi"
   },
@@ -20,8 +20,8 @@
   "hooks": "./.codex-plugin/hooks.json",
   "interface": {
     "displayName": "Agent Skills Engineering",
-    "shortDescription": "7 个日常技能 + 2 个项目工具",
-    "longDescription": "七个日常技能支持需求讨论、PRD、接口与数据库方案、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
+    "shortDescription": "6 个日常技能 + 2 个项目工具",
+    "longDescription": "六个日常技能支持打磨想法、方案设计、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
     "developerName": "zuozhi",
     "category": "Engineering",
     "capabilities": [
@@ -30,7 +30,7 @@
     ],
     "websiteURL": "https://github.com/zuozh11/agent-skill-engineering",
     "defaultPrompt": [
-      "把刚才讨论的需求整理成 PRD",
+      "把刚才讨论的需求做成可交互的评审方案",
       "修复这个问题并本地提交",
       "逐条核对这次改动是否符合项目规范"
     ],

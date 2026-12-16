@@ -1,6 +1,6 @@
 # Agent Skills Engineering
 
-给 Codex、Claude Code 和 Grok 用的 **7 个日常技能 + 2 个项目工具**。需求清楚就直接用 `impl`。需要追溯设计或核实下游影响时，单独用 `why` 或 `blast-radius`。
+给 Codex、Claude Code 和 Grok 用的 **6 个日常技能 + 2 个项目工具**。需求清楚就直接用 `impl`。需要追溯设计或核实下游影响时，单独用 `why` 或 `blast-radius`。
 
 改一个上限，就改原来的规则，跑对应测试。已有入口保证输入合法，内部直接使用。新增抽象、重试或依赖要有实际用途。权限、事务和数据完整性检查照常保留。
 
@@ -9,8 +9,7 @@
 | 你想做什么 | 用哪个技能 | 会得到什么 |
 | --- | --- | --- |
 | 打磨想法或方案 | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 用具体场景看清问题、遗漏和改进办法 |
-| 整理讨论或更新需求 | [to-prd](plugins/agent-skill-engineering/skills/to-prd/SKILL.md) | 从一个场景看懂要改什么、何时生效、怎样验收 |
-| 看懂准备怎么实现 | [to-api](plugins/agent-skill-engineering/skills/to-api/SKILL.md) | 顺着一次操作看接口、表结构改动和成功或失败后的数据 |
+| 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 切换场景看业务结果、接口调用和数据变化，按需生成 PRD 或 API 清单 |
 | 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
 | 评估改动会影响谁 | [blast-radius](plugins/agent-skill-engineering/skills/blast-radius/SKILL.md) | 沿调用链核实下游风险，给出最小复现与验证范围 |
 | 实现、修复或只提交指定改动 | [impl](plugins/agent-skill-engineering/skills/impl/SKILL.md) | 验证过的改动和按业务结果划分的本地提交 |
@@ -33,9 +32,11 @@
 ## 同一个需求，四种用法
 
 - `sharpen` 采购员想一次给多行报价定标。帮我想想，最后一行报价失效时，前面几行该怎么办？
-- `to-api` 采购员从询价详情选报价，再批量定标。用同一批数据展示要改哪些接口和表，审计写入失败时，第一行会留下定标记录吗？
+- `design` 给采购员批量定标做一份完整评审方案。用同一批数据切换成功、报价错行和审计写入失败，看看第一行会留下什么记录。
 - `impl` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 - `code-review --spec` 对照 PRD 看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
+
+`design` 对简单调整直接在对话里给出改动和验收例子。完整评审默认交付一份可离线打开的 `方案.html`。要归档或联调，直接说「只写 PRD」或「生成 API 清单」，分别得到 `PRD.md` 或 `API清单.md`。已有文档按原位置更新。
 
 `impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。连续两次修复卡在同一检查时，先验证共同假设。常用验证方式受阻时尝试等效方法，列明未验证部分。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
 
@@ -56,7 +57,7 @@ codex plugin add agent-skill-engineering@agent-skill-engineering
 
 ### Codex 的日常技能提示
 
-全局隐藏技能描述时，仍可让 Codex 按任务选择上面的七个日常技能。安装后在 Codex CLI 输入 `/hooks`，查看并信任本插件的 `SessionStart`，再开新会话。未信任时跳过提示，仍可手动点名技能。
+全局隐藏技能描述时，仍可让 Codex 按任务选择上面的六个日常技能。安装后在 Codex CLI 输入 `/hooks`，查看并信任本插件的 `SessionStart`，再开新会话。未信任时跳过提示，仍可手动点名技能。
 
 新建、清空会话或压缩上下文后，[Hook](plugins/agent-skill-engineering/.codex-plugin/hooks.json) 用 `awk` 从插件内各个 `SKILL.md` 的文件头提取单行 `name` 和 `description`，按 `技能名: 原始描述` 逐行输出。跳过两个手动工具和技能正文。恢复或分叉会话时沿用已有上下文。
 
@@ -91,7 +92,7 @@ grok plugin enable agent-skill-engineering
 **提炼自动，写入由你决定。** 比如你纠正了“最新价”按哪一天算，Agent 会先完成任务，再对照旧规则给出编号、理由和拟写原文。回复“只把第 1 条写入 RULE”即可。只说“继续”、不回复或拒绝，规则文件都不动。临时条件和已有约定不会反复询问。
 
 - 单领域用 `docs/CONTEXT.md`。多领域用 `docs/CONTEXT-MAP.md` 链接各自根目录的 `CONTEXT.md`。规则统一放在 `docs/rules/`。
-- PRD 和接口清单可直接从对话生成。默认复用 `docs/scratch/NN-中文需求名/`，也可指定路径。
+- 设计文档默认复用 `docs/scratch/NN-中文需求名/`，也可指定路径。
 
 ## 维护
 

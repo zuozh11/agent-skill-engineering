@@ -11,11 +11,11 @@ const [codex] = json(".agents/plugins/marketplace.json").plugins;
 const [claude] = json(".claude-plugin/marketplace.json").plugins;
 const plugin = codex.source.path;
 const skills = path.join(root, plugin, "skills");
-const expected = ["blast-radius", "code-review", "impl", "setup-agent-skills", "setup-verification", "sharpen", "to-api", "to-prd", "why"];
+const expected = ["blast-radius", "code-review", "design", "impl", "setup-agent-skills", "setup-verification", "sharpen", "why"];
 
 const manual = new Set(["setup-agent-skills", "setup-verification"]);
 
-test("Codex 只在新建、清空或压缩会话时提示七个日常技能", () => {
+test("Codex 只在新建、清空或压缩会话时提示六个日常技能", () => {
   const manifest = json(`${plugin}/.codex-plugin/plugin.json`);
   const { hooks } = json(path.join(plugin, manifest.hooks));
   assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
@@ -57,7 +57,7 @@ test("三个宿主指向同一个可独立安装的插件", () => {
   assert.ok(!fs.existsSync(path.join(root, "skills")), "仓库只维护一份技能");
 });
 
-test("发行包与 README 只提供七个日常技能和两个项目工具", () => {
+test("发行包与 README 只提供六个日常技能和两个项目工具", () => {
   const entries = fs.readdirSync(path.join(root, plugin), { recursive: true })
     .filter(file => path.basename(file) === "SKILL.md").sort();
   assert.deepEqual(entries, expected.map(name => path.join("skills", name, "SKILL.md")));

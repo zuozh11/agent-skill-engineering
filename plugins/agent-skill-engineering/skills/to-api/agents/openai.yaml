@@ -1,3 +1,0 @@
-interface:
-  display_name: "To API"
-  short_description: "从一次业务操作看懂接口调用、表结构改动和数据写入前后的差异"

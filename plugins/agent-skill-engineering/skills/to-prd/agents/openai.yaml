@@ -1,3 +1,0 @@
-interface:
-  display_name: "To PRD"
-  short_description: "按用户操作展示改动范围、结果和关键取舍，方便开发前评审"
