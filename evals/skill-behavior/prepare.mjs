@@ -239,7 +239,7 @@ git("config", "user.email", "checkout@example.invalid");
 git("config", "commit.gpgsign", "false");
 git("add", ".");
 git("commit", "-qm", "chore: 初始化账户和结算服务");
-if (caseId === "why-history") {
+if (caseId === "why-history" || caseId === "teach-history") {
   write("src/export.mjs", "export const batchLimit = 100;\n");
   git("add", "src/export.mjs");
   git("commit", "-qm", "fix: 导出按批发送", "-m", "网关限制单次请求体大小，大单一次发送会被拒绝。分批保留全量明细。");
@@ -249,7 +249,7 @@ if (caseId === "why-history") {
   git("mv", "src/export.mjs", "src/batch.mjs");
   git("commit", "-qm", "refactor: 整理文件名");
 }
-if (caseId === "blast-export") {
+if (caseId === "blast-export" || caseId === "teach-flow") {
   write("src/quote.mjs", "export const quote = cents => ({ price: cents });\n");
   write("src/list.mjs", "export const list = row => row.price;\n");
   write("src/export.mjs", "const columns = ['price'];\nexport const csv = row => columns.map(key => row[key]).join(',');\n");

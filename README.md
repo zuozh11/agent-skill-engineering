@@ -1,6 +1,6 @@
 # Agent Skills Engineering
 
-给 Codex、Claude Code 和 Grok 用的 **6 个日常技能 + 2 个项目工具**。需求清楚就直接用 `impl`。需要追溯设计或核实下游影响时，单独用 `why` 或 `blast-radius`。
+给 Codex、Claude Code 和 Grok 用的 **7 个日常技能 + 2 个项目工具**。需求清楚就直接用 `impl`。需要追溯设计或核实下游影响时，单独用 `why` 或 `blast-radius`。
 
 改一个上限，就改原来的规则，跑对应测试。已有入口保证输入合法，内部直接使用。新增抽象、重试或依赖要有实际用途。权限、事务和数据完整性检查照常保留。
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 打磨想法或方案 | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 用具体场景看清问题、遗漏和改进办法 |
 | 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 完整 HTML 方案，另附本次涉及的全部接口清单 |
+| 读懂代码、改动或系统 | [teach](plugins/agent-skill-engineering/skills/teach/SKILL.md) | 从一次实际操作看懂运行过程和设计原因，复杂流程逐层画出来 |
 | 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
 | 评估改动会影响谁 | [blast-radius](plugins/agent-skill-engineering/skills/blast-radius/SKILL.md) | 沿调用链核实下游风险，给出最小复现与验证范围 |
 | 实现、修复或只提交指定改动 | [impl](plugins/agent-skill-engineering/skills/impl/SKILL.md) | 验证过的改动和按业务结果划分的本地提交 |
@@ -22,12 +23,13 @@
 
 例如，先说「用 `setup-verification` 为收货服务建立验收技能，在本地验证正常入库和末行无效时整批拒绝」。下次可以说「修复收货数量校验，用 `verify-receipt` 复测，先不提交」。以生成的技能名为准。没有隔离环境时只核对能安全验证的部分。
 
-## 两个只读调查示例
+## 只读讲解与调查
 
+- `teach` 我刚接手报价模块。用同一笔报价讲讲列表和导出分别怎么拿到金额，为什么有时只有列表能看到？
 - `why` 导出为什么每批最多 200 行？查一下最初的限制和后来改为 200 的原因。
 - `blast-radius` 把报价响应字段从 `price` 改成 `priceCents` 后，列表和旧版导出分别会拿到什么？用同一笔报价对比改动前后。
 
-两个调查都可以单独使用。`impl` 不会自动串联它们。已有 3.0 项目更新插件即可，无需重新初始化。
+只想了解历史取舍时直接用 `why`。`teach` 需要解释设计原因时也会用它。已有 3.0 项目更新插件即可，无需重新初始化。
 
 ## 同一个需求，四种用法
 
@@ -57,7 +59,7 @@ codex plugin add agent-skill-engineering@agent-skill-engineering
 
 ### Codex 的日常技能提示
 
-全局隐藏技能描述时，仍可让 Codex 按任务选择上面的六个日常技能。安装后在 Codex CLI 输入 `/hooks`，查看并信任本插件的 `SessionStart`，再开新会话。未信任时跳过提示，仍可手动点名技能。
+全局隐藏技能描述时，仍可让 Codex 按任务选择上面的七个日常技能。安装后在 Codex CLI 输入 `/hooks`，查看并信任本插件的 `SessionStart`，再开新会话。未信任时跳过提示，仍可手动点名技能。
 
 新建、清空会话或压缩上下文后，[Hook](plugins/agent-skill-engineering/.codex-plugin/hooks.json) 用 `awk` 从插件内各个 `SKILL.md` 的文件头提取单行 `name` 和 `description`，按 `技能名: 原始描述` 逐行输出。跳过两个手动工具和技能正文。恢复或分叉会话时沿用已有上下文。
 
@@ -98,4 +100,4 @@ grok plugin enable agent-skill-engineering
 
 三个宿主共享 [同一个插件目录](plugins/agent-skill-engineering/skills/)。维护者可用 `node --test tests/*.test.mjs` 检查安装包、内部链接、验收用例和盲评工具，用[行为样例](evals/skill-behavior/README.md)核对实际交付。用 `--natural` 测试日常说法能否选对技能，或用 `--compare` 比较无插件、旧版和新版的表现。测试工具不随插件分发。
 
-基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。设计溯源、影响分析、需求澄清、假设检验、项目验收和盲评思路参考 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack)。采用 [MIT 许可](LICENSE)。
+基于 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 改造，简化原则参考 [Dietrich Gebert 的 Ponytail](https://github.com/DietrichGebert/ponytail)。设计溯源、影响分析、需求澄清、假设检验、项目验收和盲评思路参考 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack)。`teach` 改编自她的 [原版技能](https://github.com/cursor/plugins/blob/ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108/pstack/skills/teach/SKILL.md)，随附[原作者许可](plugins/agent-skill-engineering/skills/teach/LICENSE)。本项目采用 [MIT 许可](LICENSE)。

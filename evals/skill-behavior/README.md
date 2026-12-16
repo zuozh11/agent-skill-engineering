@@ -23,7 +23,7 @@ git archive v3.2.0 plugins/agent-skill-engineering/skills | tar -x -C "$baseline
 node evals/skill-behavior/prepare.mjs blast-export --compare "$baseline/plugins/agent-skill-engineering/skills"
 ```
 
-三组使用相同的自然语言请求、Git 历史、代码和暂存状态。都不注入项目知识指令。`native` 不放本插件的技能，`baseline` 和 `candidate` 分别在各自工作区的 `.agents/skills/` 放入旧版和待测版。技能目录仅在临时仓库内忽略，不进入待评审的变更。待测版默认取当前源码，也可用第二个位置参数指定。只对六个日常技能使用这两种模式。两个手动工具和项目知识样例沿用原命令。
+三组使用相同的自然语言请求、Git 历史、代码和暂存状态。都不注入项目知识指令。`native` 不放本插件的技能，`baseline` 和 `candidate` 分别在各自工作区的 `.agents/skills/` 放入旧版和待测版。技能目录仅在临时仓库内忽略，不进入待评审的变更。待测版默认取当前源码，也可用第二个位置参数指定。只对七个日常技能使用这两种模式。两个手动工具和项目知识样例沿用原命令。
 
 在各自的 `workspace` 启动独立会话。用隔离的宿主配置排除全局同名技能和已安装的插件副本，确认每组实际可发现的版本。其他宿主按自身发现方式挂载返回的 `skills` 目录。若原生组也能加载插件，或载入了错误版本，该轮对照无效。不要把分组名、路径提示或评分表发给执行者。
 
