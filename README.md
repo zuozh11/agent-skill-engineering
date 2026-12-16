@@ -9,7 +9,7 @@
 | 你想做什么 | 用哪个技能 | 会得到什么 |
 | --- | --- | --- |
 | 打磨想法或方案 | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 用具体场景看清问题、遗漏和改进办法 |
-| 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 切换场景看业务结果、接口调用和数据变化，按需生成 PRD 或 API 清单 |
+| 设计需求与实现方案 | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 完整 HTML 方案，另附本次涉及的全部接口清单 |
 | 查清当初为什么这样设计 | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 找到引入和修改该行为的记录，分清历史依据、推断与未知 |
 | 评估改动会影响谁 | [blast-radius](plugins/agent-skill-engineering/skills/blast-radius/SKILL.md) | 沿调用链核实下游风险，给出最小复现与验证范围 |
 | 实现、修复或只提交指定改动 | [impl](plugins/agent-skill-engineering/skills/impl/SKILL.md) | 验证过的改动和按业务结果划分的本地提交 |
@@ -36,7 +36,7 @@
 - `impl` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 - `code-review --spec` 对照 PRD 看这次改动。重点检查一批里只有最后一行不匹配时，前面的结果有没有被写入。
 
-`design` 对简单调整直接在对话里给出改动和验收例子。完整评审默认交付一份可离线打开的 `方案.html`。要归档或联调，直接说「只写 PRD」或「生成 API 清单」，分别得到 `PRD.md` 或 `API清单.md`。已有文档按原位置更新。
+`design` 默认把需求、验收场景、接口和数据变化放进一份可离线打开的 `方案.html`。另附 `API清单.md` 供联调，列全本次新增、改造、复用和停用的接口。没有涉及接口时省去空清单。只想讨论或只要清单时直接说明。
 
 `impl` 默认在当前工作区实现、验证并本地提交。验证前只精简本次引入且可证明多余的逻辑。连续两次修复卡在同一检查时，先验证共同假设。常用验证方式受阻时尝试等效方法，列明未验证部分。完整评审、回写需求文档、改写提交历史和推送均按明确要求执行。需要独立工作树用 `-w`，需要子 Agent 用 `-a`，两者可以组合。
 
