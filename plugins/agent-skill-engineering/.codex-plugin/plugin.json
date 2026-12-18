@@ -1,6 +1,6 @@
 {
   "name": "agent-skill-engineering",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "七个日常技能支持打磨想法、方案设计、代码讲解、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
   "author": {
     "name": "zuozhi"
@@ -17,7 +17,6 @@
     "blast-radius"
   ],
   "skills": "./skills/",
-  "hooks": "./.codex-plugin/hooks.json",
   "interface": {
     "displayName": "Agent Skills Engineering",
     "shortDescription": "7 个日常技能 + 2 个项目工具",

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -15,28 +14,10 @@ const expected = ["blast-radius", "code-review", "design", "impl", "setup-agent-
 
 const manual = new Set(["setup-agent-skills", "setup-verification"]);
 
-test("Codex 只在新建、清空或压缩会话时提示七个日常技能", () => {
+test("Codex 插件不注册或打包会话 Hook", () => {
   const manifest = json(`${plugin}/.codex-plugin/plugin.json`);
-  const { hooks } = json(path.join(plugin, manifest.hooks));
-  assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
-  assert.equal(hooks.SessionStart.length, 1);
-  const [group] = hooks.SessionStart;
-  const matches = new RegExp(group.matcher);
-  const sources = ["startup", "resume", "clear", "compact", "fork"];
-  assert.deepEqual(sources.filter(source => matches.test(source)), ["startup", "clear", "compact"]);
-  assert.equal(group.hooks.length, 1);
-  const [handler] = group.hooks;
-  assert.equal(handler.type, "command");
-  const output = execSync(handler.command, {
-    cwd: root,
-    env: { ...process.env, PLUGIN_ROOT: path.resolve(root, plugin) },
-    encoding: "utf8",
-  });
-  const lines = expected.filter(name => !manual.has(name)).map(name => {
-    const file = fs.readFileSync(path.join(skills, name, "SKILL.md"), "utf8");
-    return name + ": " + file.match(/^description: (.+)$/m)[1];
-  });
-  assert.equal(output, lines.join("\n") + "\n");
+  assert.ok(!("hooks" in manifest));
+  assert.ok(!fs.existsSync(path.join(root, plugin, ".codex-plugin/hooks.json")));
 });
 
 test("三个宿主指向同一个可独立安装的插件", () => {

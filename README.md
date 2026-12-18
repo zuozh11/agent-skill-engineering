@@ -72,12 +72,6 @@ codex plugin add agent-skill-engineering@agent-skill-engineering
 
 更新用 `codex plugin marketplace upgrade agent-skill-engineering`。
 
-### Codex 的日常技能提示
-
-全局隐藏技能描述时，仍可让 Codex 按任务选择上面的七个日常技能。安装后在 Codex CLI 输入 `/hooks`，查看并信任本插件的 `SessionStart`，再开新会话。未信任时跳过提示，仍可手动点名技能。
-
-新建、清空会话或压缩上下文后，[Hook](plugins/agent-skill-engineering/.codex-plugin/hooks.json) 用 `awk` 从插件内各个 `SKILL.md` 的文件头提取单行 `name` 和 `description`，按 `技能名: 原始描述` 逐行输出。跳过两个手动工具和技能正文。恢复或分叉会话时沿用已有上下文。
-
 ### Claude Code
 
 ```sh
