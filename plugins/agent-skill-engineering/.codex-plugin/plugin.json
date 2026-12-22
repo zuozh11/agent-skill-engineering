@@ -1,7 +1,7 @@
 {
   "name": "agent-skill-engineering",
-  "version": "5.1.0",
-  "description": "用具体场景打磨想法、制定方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
+  "version": "6.0.0",
+  "description": "用具体场景打磨想法、演示方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
   "author": {
     "name": "zuozhi"
   },
@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Agent Skills Engineering",
     "shortDescription": "5 个日常技能 + 1 个项目工具",
-    "longDescription": "用具体场景打磨想法、制定方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
+    "longDescription": "用具体场景打磨想法、演示方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
     "developerName": "zuozhi",
     "category": "Engineering",
     "capabilities": [
@@ -27,7 +27,7 @@
     ],
     "websiteURL": "https://github.com/zuozh11/agent-skill-engineering",
     "defaultPrompt": [
-      "把刚才讨论的需求做成可交互的评审方案",
+      "用无声短片和具体场景，给用户讲清刚才讨论的方案",
       "修复这个问题并本地提交",
       "翻翻会议记录，查一下候补规则当初是怎么定的"
     ],

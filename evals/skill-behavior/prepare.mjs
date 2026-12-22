@@ -27,7 +27,8 @@ if (natural && ["project-knowledge", "setup-knowledge"].includes(scenario.skill)
 for (const source of [candidate, baseline].filter(Boolean)) {
   // 旧版基线保留原入口，待测版必须能以新名称加载。
   const hasSkill = name => fs.existsSync(path.join(source, name, "SKILL.md"));
-  if (source !== candidate && scenario.skill === "deliver" && hasSkill("impl")) continue;
+  const oldName = { deliver: "impl", walkthrough: "design" }[scenario.skill];
+  if (source !== candidate && oldName && hasSkill(oldName)) continue;
   if (scenario.skill !== "project-knowledge" && !hasSkill(scenario.skill)) {
     throw new Error(`缺少待测技能 ${scenario.skill}，请检查 skills 目录 ${source}`);
   }
@@ -175,7 +176,7 @@ test('仓库独立发号，同仓同号保留最后记录', () => {
     }, null, 2) + "\n");
     write("CLAUDE.md", "请保留这里的模块说明。\n");
   }
-  if (caseId === "design-reissue") {
+  if (caseId === "walkthrough-reissue") {
     write("docs/scratch/01-结算金额/2025-01-01-结算金额-方案.html", "<h1>结算金额</h1><p>所有客户按原价结算。</p>");
   }
   if (caseId === "api-storage") {

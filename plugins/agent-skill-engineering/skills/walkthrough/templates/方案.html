@@ -1,26 +1,25 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="design-mdx" content="{{source}}">
 <meta charset="utf-8">
+<meta name="design-mdx" content="{{source}}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{需求名称}} · {{出稿日期}}</title>
 <style>
   * { box-sizing: border-box }
   :root {
     --ink:#15182d; --sub:#535974; --line:#e2e4ef; --blue:#3449ed;
-    --light:#f3f5ff; --warm:#c44521; scroll-padding-top:94px;
+    --light:#f3f5ff; scroll-padding-top:94px;
   }
   body { margin:0; color:var(--ink); font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif }
   button,a { font:inherit; color:inherit; text-decoration:none; cursor:pointer }
   button { padding:0; border:0; background:none }
-  button:disabled { opacity:.38; cursor:default }
   a:hover,button:enabled:hover,summary:hover { color:var(--blue) }
   :focus-visible { outline:3px solid #ff9166; outline-offset:4px }
   [hidden] { display:none!important }
   .wrap { max-width:1230px; padding:0 42px; margin:auto }
   header { position:sticky; top:0; background:#fffffff7; z-index:5; border-bottom:1px solid var(--line) }
-  .bar,nav,.row,.controls,summary { display:flex; align-items:center; gap:16px }
+  .bar,nav,.row,summary { display:flex; align-items:center; gap:16px }
   .bar,.row { justify-content:space-between }
   .bar nav:has(:only-child) { display:none }
   .bar { min-height:68px; font-weight:600 }
@@ -42,36 +41,15 @@
   :target { scroll-margin-top:12px }
   h3:target,dt:target { background:var(--light) }
 
-  /* 每次只展示一个步骤。图内元素用 --delay 控制进入顺序。 */
-  .demo { margin:22px 0 45px; padding:26px 4% 22px; background:linear-gradient(115deg,#f3f5ff,#f8f9ff); border-radius:20px; overflow:hidden }
-  #frame { display:grid; grid-template-columns:40% 56%; gap:4%; align-items:center; touch-action:pan-y pinch-zoom; cursor:grab; user-select:none; -webkit-user-select:none }
-  #frame:active { cursor:grabbing }
-  .label { color:var(--blue); font-size:13px; font-weight:650; letter-spacing:2px }
-  .copy h2 { font-size:clamp(28px,3vw,43px); line-height:1.32; margin:14px 0 }
-  .copy p { font-size:17px; margin:0 }
-  .visual { width:100%; display:block; background-image:radial-gradient(#354ecc1a .8px,transparent 1px); background-size:22px 22px }
-  .visual text { font:600 21px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; text-anchor:middle; dominant-baseline:central; fill:var(--ink) }
-  .visual .state { font-size:18px; fill:var(--blue) }
-  .visual .exception { fill:var(--warm) }
-  .sheet { fill:white; filter:drop-shadow(0 7px 7px #2026681c) }
-  .arrive { animation:rise .55s var(--delay,0s) both }
-  .wire { fill:none; stroke:var(--blue); stroke-width:3; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw .8s var(--delay,.45s) both }
-  .wire.alt { stroke:var(--warm) }
-  @keyframes rise { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:none } }
-  @keyframes draw { to { stroke-dashoffset:0 } }
-  .controls { margin-top:8px }
-  #rail { display:flex; align-items:center; gap:6px; height:36px; flex:1; max-width:280px; cursor:pointer; touch-action:none }
-  #rail i { height:4px; border-radius:3px; background:#d6dcf1; flex:1; pointer-events:none }
-  #rail .done { background:var(--blue) }
-  #count { margin-right:auto; font-variant-numeric:tabular-nums }
-  .controls button { background:white; color:var(--blue); font-size:15px; font-weight:600; padding:9px 17px; border-radius:8px }
-  #next { color:white; background:var(--blue); min-width:115px }
-  #next:hover { background:#1c2ebe }
-  @media(prefers-reduced-motion:reduce),print {
-    .arrive,.wire { animation:none; stroke-dashoffset:0 }
-  }
+  .film { margin:24px auto 40px; width:min(100%,1010px,max(720px,calc((100svh - 282px) * 1.77778))) }
+  .film video { display:block; width:100%; max-height:75svh; background:#0b1127; border-radius:16px }
+  .film figcaption { display:flex; flex-wrap:wrap; align-items:center; gap:5px 20px; margin-top:12px; line-height:1.55; font-size:14px; color:var(--sub) }
+  .film button,.film a { padding:4px 0 }
+  .film button[aria-current=true] { font-weight:600; color:var(--blue) }
+  .film span { margin-right:6px; font-variant-numeric:tabular-nums }
+  .film a { margin-left:auto; white-space:nowrap }
 
-  .page { display:grid; grid-template-columns:180px minmax(0,1fr); gap:6%; padding:0 3% }
+  .page { margin-top:32px; display:grid; grid-template-columns:180px minmax(0,1fr); gap:6%; padding:0 3% }
   aside { position:sticky; top:110px; align-self:start }
   aside a { display:block; padding:5px 0 }
   aside span,.case .row span { font:12px Menlo,monospace; color:#78809c; margin-right:12px }
@@ -122,15 +100,10 @@
     main { padding-top:19px }
     h1 { font-size:28px }
     h2 { font-size:23px }
-    .demo { padding:18px 17px; margin-bottom:30px }
-    #frame { display:block }
-    .copy { min-height:148px }
-    .copy h2 { margin:5px 0; font-size:26px }
-    .copy p { font-size:15px }
-    .visual { max-width:440px; margin:auto }
-    .controls { display:grid; grid-template-columns:1fr auto; gap:8px }
-    #prev { justify-self:start }
-    #count { justify-self:end; margin:0 }
+    .film { margin:16px auto 30px }
+    .film video { border-radius:9px }
+    .film figcaption { gap:1px 13px; font-size:13px }
+    .film a { margin-left:0 }
     dl>div { grid-template-columns:102px 1fr; gap:8px }
     .case dl>div { grid-template-columns:75px 1fr }
     .case dt { font-size:13px }
@@ -139,7 +112,7 @@
     table { min-width:555px }
   }
   @media print {
-    header,aside,.demo { display:none }
+    header,aside,.film { display:none }
     main[hidden],.page { display:block!important }
     .scroll { max-height:none; overflow:visible }
   }
@@ -161,16 +134,14 @@
 <main id="read" role="tabpanel" aria-labelledby="business">
   <div class="row"><h1>{{需求名称}}</h1><time datetime="{{出稿日期}}">出稿日期　{{出稿日期}}</time></div>
 
-  <div class="demo">
-    <div id="frame" aria-live="polite"></div>
-    <div class="controls">
-      <div id="rail" role="slider" aria-label="切换演示步骤" aria-valuemin="1" tabindex="0"></div>
-      <small id="count"></small>
-      <button id="prev">← 上一步</button>
-      <button id="next">下一步 →</button>
-    </div>
-    {{steps}}
-  </div>
+  {{#video}}<figure class="film">
+    <video aria-label="{{需求名称}} · 无声讲解" controls playsinline preload="metadata"
+      poster="data:image/jpeg;base64,{{poster}}" src="data:video/mp4;base64,{{video}}"></video>
+    <figcaption>
+      {{chapters}}
+      <a download="{{文件名前缀}}-讲解.mp4">下载视频 ↓</a>
+    </figcaption>
+  </figure>{{/video}}
   <div class="page">
     <aside aria-label="需求目录"></aside>
     <article>{{business}}</article>
@@ -186,12 +157,14 @@
 <script>
   const byId = id => document.getElementById(id);
   const number = n => String(n).padStart(2, '0');
+  const player = document.querySelector('.film video');
   const tabs = [...document.querySelectorAll('[role=tab]')];
   const offsets = [0, 0];
   let active = 0;
 
   function switchTab(index) {
     offsets[active] = scrollY;
+    if (index !== 0) player?.pause();
     active = index;
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', i === active);
@@ -225,84 +198,22 @@
     story.querySelector('b').prepend(number(i + 1) + '　');
   });
 
-  const steps = [...document.querySelectorAll('template.step')];
-  const frame = byId('frame'), rail = byId('rail');
-  let page = 0;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function go(index) {
-    const target = Math.max(0, Math.min(steps.length - 1, index));
-    const side = Math.sign(target - page);
-    if (!side && frame.hasChildNodes()) return;
-    page = target;
-    frame.replaceChildren(steps[page].content.cloneNode(true));
-    if (side && !reduced.matches) {
-      frame.animate([{transform:'translateX(' + side * 9 + '%)', opacity:.25}, {transform:'none', opacity:1}], {duration:300, easing:'ease-out'});
+  if (player) {
+    document.querySelector('.film a').href = player.src;
+    const chapters = [...document.querySelectorAll('.film button')];
+    chapters.forEach(button => {
+      button.onclick = () => {
+        player.currentTime = Number(button.dataset.time);
+        player.play();
+      };
+    });
+    function markChapter() {
+      const current = chapters.filter(button => Number(button.dataset.time) <= player.currentTime).pop();
+      chapters.forEach(button => button.setAttribute('aria-current', button === current));
     }
-    [...rail.children].forEach((bar, i) => bar.classList.toggle('done', i <= page));
-    rail.setAttribute('aria-valuenow', page + 1);
-    rail.setAttribute('aria-valuetext', frame.querySelector('h2').textContent);
-    byId('count').textContent = number(page + 1) + ' / ' + number(steps.length);
-    byId('prev').disabled = page === 0;
-    byId('next').textContent = page === steps.length - 1 ? '从头查看 ↻' : '下一步 →';
+    player.ontimeupdate = markChapter;
+    markChapter();
   }
-  if (steps.length) {
-    rail.setAttribute('aria-valuemax', steps.length);
-    steps.forEach(() => rail.append(document.createElement('i')));
-    byId('prev').onclick = () => go(page - 1);
-    byId('next').onclick = () => go((page + 1) % steps.length);
-    document.querySelector('.controls').hidden = steps.length === 1;
-    go(0);
-  } else {
-    document.querySelector('.demo').hidden = true;
-  }
-  document.addEventListener('keydown', event => {
-    if (active || !steps.length || event.altKey || event.metaKey || event.ctrlKey) return;
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    go(page + (event.key === 'ArrowRight' ? 1 : -1));
-  });
-
-  let start;
-  frame.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    frame.setPointerCapture(e.pointerId);
-    start = {x:e.clientX, y:e.clientY, id:e.pointerId};
-  };
-  frame.onpointermove = e => {
-    if (start?.id !== e.pointerId) return;
-    const dx = e.clientX - start.x;
-    if (Math.abs(dx) > Math.abs(e.clientY - start.y)) {
-      frame.style.transform = 'translateX(' + Math.min(115, Math.max(-115, dx * .55)) + 'px)';
-    }
-  };
-  function release(e) {
-    if (start?.id !== e.pointerId) return;
-    const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    start = null;
-    const previous = frame.style.transform;
-    frame.style.transform = '';
-    const target = page - Math.sign(dx);
-    if (e.type === 'pointerup' && Math.abs(dx) > Math.min(85, frame.clientWidth * .17)
-        && Math.abs(dx) > 1.3 * Math.abs(dy) && target >= 0 && target < steps.length) {
-      go(target);
-    } else if (previous && !reduced.matches) {
-      frame.animate([{transform:previous}, {transform:'none'}], {duration:170});
-    }
-  }
-  frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = release;
-  function jump(e) {
-    const rect = rail.getBoundingClientRect();
-    go(Math.floor((e.clientX - rect.left) * steps.length / rect.width));
-  }
-  rail.onpointerdown = e => {
-    if (e.isPrimary && e.button === 0) {
-      rail.setPointerCapture(e.pointerId);
-      jump(e);
-    }
-  };
-  rail.onpointermove = rail.onpointerup = e => {
-    if (rail.hasPointerCapture(e.pointerId)) jump(e);
-  };
 </script>
 </body>
 </html>

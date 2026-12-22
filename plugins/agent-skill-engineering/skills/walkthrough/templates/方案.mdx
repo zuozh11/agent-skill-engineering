@@ -1,8 +1,12 @@
 # 修改通知偏好
 
-<Step phase="设置" title="关闭邮件提醒" text="用户关闭开关并保存，后续通知按新设置发送。" from="邮件提醒" before="已开启" action="保存" to="邮件提醒" after="已关闭" />
+<Chapter at="0" title="关了还会收到邮件" />
 
-<Step phase="异常恢复" title="保存失败时保留原值" text="写入失败时提示重试，发信仍按原值执行。" from="邮件提醒" before="已开启" to="写入成功" after="停止发信" otherwise="写入失败" fallback="继续发信" />
+<Chapter at="3" title="保存失败" />
+
+<Chapter at="10" title="重试成功" />
+
+<Chapter at="16" title="对照两次发送" />
 
 ## 业务术语
 

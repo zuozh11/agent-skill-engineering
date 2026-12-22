@@ -1,6 +1,6 @@
 # Agent Skills Engineering
 
-给 Codex、Claude Code 和 Grok 用的 **5 个日常技能 + 1 个项目工具**。按眼前的问题选一个就行。打磨想法、做方案、讲解和追溯都能直接从一段对话或一份材料开始，无需代码仓库。
+给 Codex、Claude Code 和 Grok 用的 **5 个日常技能 + 1 个项目工具**。按眼前的问题选一个就行。打磨想法、演示方案、讲清问题和追溯决策都能直接从一段对话或一份材料开始，无需代码仓库。
 
 ## 一场读书会，五种问法
 
@@ -9,7 +9,7 @@
 | 我的请求 | 用哪个技能 | 回答里最有用的部分 |
 | --- | --- | --- |
 | 能不能同时通知所有人，谁先回就给谁？ | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 如果第一位还在承诺的十分钟内，第二位先回复怎么办？先分清要缩短空等，还是改变排队顺序。 |
-| 下一场换人值班，怎么交接？ | [design](plugins/agent-skill-engineering/skills/design/SKILL.md) | 给值班人一张操作表，写清通知谁、等到几点、超时怎么顺延、迟到的回复怎么处理。 |
+| 把候补交接方案讲给下一班志愿者看。 | [walkthrough](plugins/agent-skill-engineering/skills/walkthrough/SKILL.md) | 拿同一个座位演示怎样顺延。值班人能判断谁还有确认权，迟到的回复该怎么处理。 |
 | 小林明明排第一，怎么没轮到？ | [teach](plugins/agent-skill-engineering/skills/teach/SKILL.md) | 沿同一席位画出时间线，指出小林的保留期何时结束、小周何时确认。 |
 | 为什么定十分钟？ | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 查提案和定稿。记录如果只解释了为何限时，就保留“为何恰好十分钟”这个未知。 |
 | 把今晚的结果写进交接文件。 | [deliver](plugins/agent-skill-engineering/skills/deliver/SKILL.md) | 写好并核对交接记录，明确小周已确认、小林超时、无需再通知下一位。 |
@@ -28,19 +28,17 @@
 ## 同一个需求，三种用法
 
 - `sharpen` 采购员想一次给多行报价定标。帮我想想，最后一行报价失效时，前面几行该怎么办？
-- `design` 给采购员批量定标做一份完整评审方案。演示正常提交、报价错行和审计写入失败，说明哪些记录一起生效或回滚。
+- `walkthrough` 给采购员讲清批量定标方案。演示正常提交、报价错行和审计写入失败，说明哪些记录一起生效或回滚。
 - `deliver` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 
-### 软件开发方案
+### 先看懂方案，再按需查细节
 
-`design` 从原型、对话和实际调用中确认业务规则。涉及结果的分歧先在对话里解决，再按出稿日期保存一份方案和一份接口清单。
+`walkthrough` 给使用者和评审人讲清方案。沿用 `teach` 的讲法，跟着同一个例子看操作、结果和容易忽略的例外。只要口头解释或一张表时，按需直接回答。
 
-用一份 [MDX 源稿](plugins/agent-skill-engineering/skills/design/templates/方案.mdx)写正文、分步演示和接口。内置编译器只接受静态组件，运行需要 Node.js 18+，无需联网安装依赖。阅读成品只需浏览器。
+- `YYYY-MM-DD-需求名称-方案.html` 顶部是一条能独立看懂的[无声讲解视频](plugins/agent-skill-engineering/skills/walkthrough/VIDEO.md)。可以拖动、按章节回看、下载 MP4。正文讲清使用场景和规则，开发人员可切到数据与接口页。
+- `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。没有接口就省去清单。只要清单时无需制作视频。
 
-- `YYYY-MM-DD-需求名称-方案.html` 支持离线播放、拖动、方向键切换、场景与功能跳转，以及展开表结构和接口。HTML 内嵌可提取的 MDX，方便改稿。
-- `YYYY-MM-DD-需求名称-API清单.md` 从同一份接口定义生成。直接打开 HTML 也能下载相同的清单。
-
-没有接口时省去清单。只要需求或只要接口清单时直接说明。重新出稿保留旧版，日常开发不自动更新历史方案。
+成稿可离线打开，能从 HTML 取回源稿和视频。重新出稿保留旧版。编译需要 Node.js 18+，嵌入视频还需要 FFmpeg 和 ffprobe。内置[制片样例](plugins/agent-skill-engineering/skills/walkthrough/templates/scene.mjs)在临时目录用 `@napi-rs/canvas` 绘制，成品无需安装依赖。
 
 ### 交付与维护
 
@@ -48,7 +46,11 @@
 
 代码在 Git 仓库验收通过后默认本地提交。可指定不提交，或只提交已有改动。推送和改写历史需要明确授权。
 
-## 升级到 5.0
+## 升级到 6.0
+
+`design` 改名为 `walkthrough`。脚本和快捷指令请改用新名称。已有离线方案仍可阅读。重出旧版时，可提取内嵌的 MDX，把 `Step` 分步图改编成独立镜头，用 `Chapter` 标记回看位置。命令见[出稿说明](plugins/agent-skill-engineering/skills/walkthrough/SOFTWARE.md)。
+
+### 从 4.x 升级
 
 | 原入口 | 现在怎么用 |
 | --- | --- |
@@ -61,7 +63,7 @@
 
 ### 从 3.x 升级
 
-用 `sharpen` 代替 `ask-me` 打磨想法，用 `design` 代替 `to-prd` 和 `to-api`。只需要一份文档时可直接说「只写需求」或「只出 API 清单」。新增的 `teach` 用于读懂已有代码和改动。
+用 `sharpen` 代替 `ask-me` 打磨想法，用 `walkthrough` 代替 `to-prd` 和 `to-api`。只需要一份文档时可直接说「只写需求」或「只出 API 清单」。新增的 `teach` 用于读懂已有代码和改动。
 
 ## 安装与更新
 

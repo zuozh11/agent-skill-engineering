@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { parse, markdown } from "./parser.mjs";
 
 const template = (name) => fs.readFileSync(new URL("../templates/" + name, import.meta.url), "utf8");
@@ -13,7 +14,7 @@ const fail = (node, message) => {
 
 // Only accept static components. Never evaluate MDX expressions or imports.
 function checkMarkdown(node) {
-  if (node.type.startsWith("mdx")) fail(node, "仅支持独立成块的 Design 组件，代码或花括号请用反引号包裹");
+  if (node.type.startsWith("mdx")) fail(node, "仅支持独立成块的组件，代码或花括号请用反引号包裹");
   if (node.url && !/^(https?:\/\/|mailto:|#)/i.test(node.url))
     fail(node, "链接仅支持 https、http、mailto 和页内锚点");
   if (node.type === "image" || node.type === "imageReference") fail(node, "离线方案不加载外部图片");
@@ -21,7 +22,7 @@ function checkMarkdown(node) {
 }
 
 const fields = {
-  Step: "phase title text from before to after",
+  Chapter: "at title",
   Role: "name scope",
   Scenario: "title role action benefit feature",
   Feature: "name",
@@ -34,13 +35,9 @@ const fields = {
 
 function attributes(node) {
   const { name, attributes, children } = node;
+  if (name === "Step") fail(node, "旧版 Step 请改编成视频镜头，按需用 Chapter 标记时间");
   if (!Object.hasOwn(fields, name)) fail(node, `未知组件 ${name}`);
   const required = new Set(fields[name].split(" ").filter(Boolean));
-  if (name === "Step") {
-    if (attributes.some((a) => ["otherwise", "fallback"].includes(a.name))) {
-      required.add("otherwise").add("fallback");
-    } else required.add("action");
-  }
   const props = {};
   for (const attr of attributes) {
     if (!required.delete(attr.name) || typeof attr.value !== "string" || !attr.value.trim())
@@ -80,7 +77,7 @@ function compile(source, date, apiOnly) {
 
   const business = [],
     technical = [],
-    steps = [],
+    chapters = [],
     overview = [],
     checklist = [];
   const endpoints = new Set();
@@ -114,11 +111,12 @@ function compile(source, date, apiOnly) {
       continue;
     }
     if (interfaces && n.name !== "Api") fail(n, "接口区只允许 Markdown 和 Api");
-    if (n.name === "Step" && page === business) {
-      const svg = fill(template(a.otherwise ? "branch.svg" : "flow.svg"), a);
-      steps.push(
-        `<template class="step"><div class="copy"><div class="label">${a.phase}</div><h2>${a.title}</h2><p>${a.text}</p></div>${svg}</template>`,
-      );
+    if (n.name === "Chapter") {
+      if (page !== business || page.length) fail(n, "Chapter 放在需求名称下、正文前");
+      const at = Number(p.at);
+      if (!Number.isFinite(at) || at < 0 || at <= chapters.at(-1)?.at)
+        fail(n, "章节起点应为递增的非负秒数");
+      chapters.push({ at, title: a.title });
       continue;
     }
     if (n.name !== "Api" && !page.length) fail(n, "组件前缺少二级标题");
@@ -186,20 +184,50 @@ function compile(source, date, apiOnly) {
       ].join("\n\n") + "\n"
     : "";
   const close = (parts) => (parts.length ? parts.join("\n") + "</section>" : "");
-  return { title, api, technical: close(technical), business: close(business), steps: steps.join("\n") };
+  return { title, api, technical: close(technical), business: close(business), chapters };
 }
 
-function main(input, directory, mode) {
-  if (!input || !directory || ![undefined, "--api-only"].includes(mode))
-    throw Error("node render.mjs 源文件.mdx 输出目录 [--api-only] 或 node render.mjs --extract 方案.html");
-  if (input === "--extract") {
-    const match = fs.readFileSync(directory, "utf8").match(/<meta name="design-mdx" content="([^"]+)">/);
-    if (!match) throw Error("找不到内嵌 MDX");
+// Only the explicit CLI argument may select a local media file. MDX stays static.
+function embedVideo(filename, chapters) {
+  const file = path.resolve(filename);
+  const { streams, format } = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_type,codec_name:format=format_name,duration", "-of", "json", file,
+  ]));
+  if (streams.some((s) => s.codec_type === "audio")) throw Error("请用 ffmpeg -an 去除音轨后再嵌入");
+  const duration = Number(format.duration);
+  if (!format.format_name.split(",").includes("mp4") || streams.find((s) => s.codec_type === "video")?.codec_name !== "h264" || !(duration > 0))
+    throw Error("请提供可播放的 H.264 MP4");
+  if (chapters.at(-1)?.at >= duration) throw Error("章节起点超出视频时长");
+  const poster = execFileSync("ffmpeg", [
+    "-v", "error", "-nostdin", "-i", file, "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "3", "-f", "mjpeg", "pipe:1",
+  ], { maxBuffer: 8 * 1024 * 1024 });
+  const two = (value) => String(Math.floor(value)).padStart(2, "0");
+  return {
+    video: fs.readFileSync(file, "base64"),
+    poster: poster.toString("base64"),
+    chapters: chapters.map(({ at, title }) =>
+      `<button data-time="${at}"><span>${two(at / 60)}:${two(at % 60)}</span>${title}</button>`
+    ).join("\n      "),
+  };
+}
+
+function main(input, directory, ...args) {
+  if (directory && !args.length && ["--extract", "--extract-video"].includes(input)) {
+    const pattern = input === "--extract"
+      ? /<meta name="design-mdx" content="([^"]+)">/
+      : /<video\s[^>]*?src="data:video\/mp4;base64,([^"]+)"/;
+    const match = fs.readFileSync(directory, "utf8").match(pattern);
+    if (!match) throw Error(input === "--extract" ? "找不到内嵌 MDX" : "找不到内嵌 MP4");
     return process.stdout.write(Buffer.from(match[1], "base64"));
   }
+  const [mode, video] = args;
+  const valid = mode === "--video" ? args.length === 2 && video : args.length === 1 && ["--text-only", "--api-only"].includes(mode);
+  if (!input || !directory || !valid)
+    throw Error("node render.mjs 源文件.mdx 输出目录 --video 讲解.mp4 | --text-only | --api-only，或 --extract / --extract-video 方案.html");
   const source = fs.readFileSync(input, "utf8");
   const date = new Date().toLocaleDateString("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" });
   const doc = compile(source, date, mode === "--api-only");
+  if (mode === "--video") Object.assign(doc, embedVideo(video, doc.chapters));
   const name = date + "-" + doc.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-");
   fs.mkdirSync(directory, { recursive: true });
   let prefix = name;
@@ -207,7 +235,7 @@ function main(input, directory, mode) {
   for (let i = 2; ["方案.html", "API清单.md"].some((ext) => fs.existsSync(file(ext))); i++)
     prefix = name + "-" + i;
   const files = new Map();
-  if (!mode) {
+  if (mode !== "--api-only") {
     const shell = template("方案.html").replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, key, html) =>
       doc[key] ? html : "",
     );

@@ -10,7 +10,7 @@ const [codex] = json(".agents/plugins/marketplace.json").plugins;
 const [claude] = json(".claude-plugin/marketplace.json").plugins;
 const plugin = codex.source.path;
 const skills = path.join(root, plugin, "skills");
-const expected = ["deliver", "design", "setup-knowledge", "sharpen", "teach", "why"];
+const expected = ["deliver", "setup-knowledge", "sharpen", "teach", "walkthrough", "why"];
 
 const manual = new Set(["setup-knowledge"]);
 
@@ -72,12 +72,12 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
   }
 });
 
-test("仅 Design 分发编译器和渲染资源", () => {
-  const assets = new Set(["templates/方案.mdx", "templates/方案.html", "templates/branch.svg",
-    "templates/flow.svg", "scripts/render.mjs", "scripts/parser.mjs", "scripts/LICENSE"]);
+test("仅 Walkthrough 分发编译器和渲染资源", () => {
+  const assets = new Set(["templates/方案.mdx", "templates/方案.html", "templates/scene.mjs",
+    "scripts/film.mjs", "scripts/render.mjs", "scripts/parser.mjs", "scripts/LICENSE"]);
   for (const file of fs.readdirSync(skills, { recursive: true })) {
     if (fs.statSync(path.join(skills, file)).isDirectory()) continue;
-    if (file.startsWith("design/") && assets.delete(file.slice(7))) continue;
+    if (file.startsWith("walkthrough/") && assets.delete(file.slice("walkthrough/".length))) continue;
     assert.ok(file.endsWith(".md") || ["openai.yaml","LICENSE"].includes(path.basename(file)), file);
   }
   assert.equal(assets.size, 0);
