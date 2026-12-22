@@ -1,0 +1,67 @@
+# 修改通知偏好
+
+<Step phase="设置" title="关闭邮件提醒" text="用户关闭开关并保存，后续通知按新设置发送。" from="邮件提醒" before="已开启" action="保存" to="邮件提醒" after="已关闭" />
+
+<Step phase="异常恢复" title="保存失败时保留原值" text="写入失败时提示重试，发信仍按原值执行。" from="邮件提醒" before="已开启" to="写入成功" after="停止发信" otherwise="写入失败" fallback="继续发信" />
+
+## 业务术语
+
+**邮件提醒** 指系统通过邮件发送的通知。
+
+## 参与角色
+
+<Role name="用户" scope="只能修改自己的通知偏好。" />
+
+## 业务场景
+
+<Scenario title="关闭提醒" role="用户" action="在设置中关闭邮件提醒" benefit="停止接收通知邮件" feature="保存偏好" />
+
+## 通知设置
+
+<Feature name="保存偏好" />
+
+用户在设置中关闭邮件提醒并保存。写入成功后停止发送，失败时提示重试并按原值发信。
+
+## 验收条件
+
+<Check feature="保存偏好" result="原先已开启，关闭并保存失败后仍发送邮件。" />
+
+<Technical />
+
+## 数据模型
+
+当前用户 ID 对应一条通知偏好，保存成功后再读取新值。
+
+<Details title="复用用户偏好表" code="preferences">
+
+| 列名 | 类型 | 说明 |
+| --- | --- | --- |
+| enabled | BOOLEAN | 沿用原值 |
+
+</Details>
+
+<Interfaces />
+
+## 场景调用顺序
+
+关闭提醒时调用 01，用户身份来自会话。
+
+<Api title="保存偏好" change="复用" method="PATCH" path="/preferences" caller="设置页">
+
+仅限本人，请求为 JSON。
+
+### 入参
+
+| 位置 | 字段 | 类型 | 必填 | 含义 |
+| --- | --- | --- | --- | --- |
+| Body | `enabled` | boolean | 是 | 是否开启邮件 |
+
+### 出参
+
+成功返回 204，无响应体。重复保存相同值结果不变。
+
+### 异常处理
+
+写入失败返回 500，保留原值，页面提示重试。
+
+</Api>

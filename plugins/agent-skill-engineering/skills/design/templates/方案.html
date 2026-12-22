@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<meta name="design-mdx" content="{{source}}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{需求名称}} · {{出稿日期}}</title>
@@ -148,11 +149,11 @@
 <header>
   <div class="wrap bar">
     <strong>{{业务模块}}</strong>
-    <nav role="tablist" aria-label="方案内容">
+    {{#technical}}<nav role="tablist" aria-label="方案内容">
       <button role="tab" id="business" aria-controls="read" aria-selected="true">需求方案</button>
       <button role="tab" id="technical" aria-controls="tech" aria-selected="false">数据与接口</button>
-    </nav>
-    <a download="{{文件名前缀}}-API清单.md" href="data:text/markdown;charset=utf-8;base64,{{清单Base64}}">API 清单 ↓</a>
+    </nav>{{/technical}}
+    {{#api}}<a download="{{文件名前缀}}-API清单.md" href="data:text/markdown;charset=utf-8;base64,{{清单Base64}}">API 清单 ↓</a>{{/api}}
   </div>
 </header>
 
@@ -160,7 +161,6 @@
 <main id="read" role="tabpanel" aria-labelledby="business">
   <div class="row"><h1>{{需求名称}}</h1><time datetime="{{出稿日期}}">出稿日期　{{出稿日期}}</time></div>
 
-  <!-- 按操作复制 template。每步只增加一个变化。可替换 SVG 为真实控件、状态迁移或数据写入示意。 -->
   <div class="demo">
     <div id="frame" aria-live="polite"></div>
     <div class="controls">
@@ -169,164 +169,18 @@
       <button id="prev">← 上一步</button>
       <button id="next">下一步 →</button>
     </div>
-    <template class="step">
-      <div class="copy">
-        <div class="label">{{业务阶段}}</div>
-        <h2>{{动作与结果}}</h2>
-        <p>{{谁在什么条件下操作，系统随后发生的变化}}</p>
-      </div>
-      <svg class="visual" viewBox="0 0 640 355" role="img" aria-label="{{动作与状态变化}}">
-        <g class="arrive">
-          <rect class="sheet" x="25" y="96" width="238" height="164" rx="18"/>
-          <text x="144" y="151">{{业务对象}}</text>
-          <text class="state" x="144" y="207">{{初始状态}}</text>
-        </g>
-        <path class="wire" d="M263 178H373" pathLength="1"/>
-        <text class="arrive state" x="318" y="151" style="--delay:.6s">{{操作}}</text>
-        <g class="arrive" style="--delay:1.2s">
-          <rect class="sheet" x="373" y="96" width="242" height="164" rx="18"/>
-          <text x="494" y="151">{{处理对象}}</text>
-          <text class="state" x="494" y="207">{{生效结果}}</text>
-        </g>
-      </svg>
-    </template>
-    <template class="step">
-      <div class="copy">
-        <div class="label">{{分支或异常}}</div>
-        <h2>{{决定结果的条件}}</h2>
-        <p>{{同一操作在不同条件下的结果和恢复方式}}</p>
-      </div>
-      <svg class="visual" viewBox="0 0 640 355" role="img" aria-label="{{两条路径的区别}}">
-        <g class="arrive">
-          <rect class="sheet" x="25" y="96" width="238" height="164" rx="18"/>
-          <text x="144" y="151">{{业务对象}}</text>
-          <text class="state" x="144" y="207">{{初始状态}}</text>
-        </g>
-        <path class="wire" d="M263 178H318V90H373" pathLength="1"/>
-        <g class="arrive" style="--delay:1.2s">
-          <rect class="sheet" x="373" y="29" width="242" height="122" rx="18"/>
-          <text x="494" y="66">{{正常条件}}</text>
-          <text class="state" x="494" y="113">{{生效结果}}</text>
-        </g>
-        <path class="wire alt" d="M263 178H318V266H373" pathLength="1" style="--delay:2.2s"/>
-        <g class="arrive" style="--delay:3s">
-          <rect class="sheet" x="373" y="205" width="242" height="122" rx="18"/>
-          <text x="494" y="242">{{分支条件}}</text>
-          <text class="state exception" x="494" y="289">{{保留或撤回的内容}}</text>
-        </g>
-      </svg>
-    </template>
+    {{steps}}
   </div>
   <div class="page">
     <aside aria-label="需求目录"></aside>
-    <article>
-      <section id="terms">
-        <h2>业务术语</h2>
-        <dl><div><dt>{{术语}}</dt><dd>{{业务含义和适用边界}}</dd></div></dl>
-      </section>
-      <section id="roles">
-        <h2>参与角色</h2>
-        <dl><div><dt id="role-1">{{角色名称}}</dt><dd>{{职责、可操作范围及限制}}</dd></div></dl>
-      </section>
-      <section id="stories">
-        <h2>业务场景</h2>
-        <!-- 每个场景复制一份 case，修改角色和功能锚点。角色名称自动取自对应 dt。 -->
-        <div class="case">
-          <div class="row"><b>{{场景名称}}</b><a href="#feature-1">功能说明 ↗</a></div>
-          <dl>
-            <div><dt>AS A</dt><dd><a href="#role-1"></a></dd></div>
-            <div><dt>I WANT</dt><dd>{{操作目标}}</dd></div>
-            <div><dt>SO THAT</dt><dd>{{直接业务收益}}</dd></div>
-          </dl>
-        </div>
-      </section>
-      <!-- 按业务能力复制 section。不同角色、动作与状态沿用相同名称。 -->
-      <section id="capability-1">
-        <h2>{{业务能力}}</h2>
-        <p>{{本次范围、现状与目标差异}}</p>
-        <div class="sequence"><b>{{入口}}</b>{{操作 → 处理 → 生效结果}}</div>
-        <h3 id="feature-1">{{功能点}}</h3>
-        <p>{{操作人、触发条件、权限、可见可编辑范围和输入规则}}</p>
-        <p>{{各端职责、状态变化、生效时点及办理结果}}</p>
-        <p>{{异常、重复操作、重试或恢复时保留的内容}}</p>
-      </section>
-      <section id="accept">
-        <h2>验收条件</h2>
-        <dl>
-          <div><dt><a href="#feature-1">{{功能点}} ↗</a></dt><dd>{{前置条件、操作与可观察结果}}</dd></div>
-        </dl>
-      </section>
-    </article>
+    <article>{{business}}</article>
   </div>
 </main>
 
-<main id="tech" role="tabpanel" aria-labelledby="technical" hidden>
+{{#technical}}<main id="tech" role="tabpanel" aria-labelledby="technical" hidden>
   <div class="row"><h1>数据与接口</h1><small>{{需求名称}}　/　{{出稿日期}}</small></div>
-  <p>{{涉及的系统、复用点和本次变更范围}}</p>
-  <section>
-    <h2>数据模型</h2>
-    <pre>{{业务对象、主标识和关联关系图}}</pre>
-    <dl>
-      <div><dt>{{业务动作}}</dt><dd>{{数据来源、归属、读写位置和对应字段}}</dd></div>
-      <div><dt>{{状态变化}}</dt><dd>{{提交前 → 成功后或失败后，写入与回滚边界}}</dd></div>
-    </dl>
-  </section>
-
-  <!-- 有数据库设计时按库表复制详情。复用只写相关结构，不涉及则删除。 -->
-  <section>
-    <h2>数据库设计</h2>
-    <p>{{建库、建表、改表或复用范围，改动原因和影响}}</p>
-    <details>
-      <summary><b>{{业务表名与变更类型}}</b><code>{{库名.表名}}</code></summary>
-      <p>{{表用途、主键、关联键和关系基数}}</p>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>列名</th><th>变更前</th><th>目标类型与约束</th><th>对象字段与含义</th></tr></thead>
-          <tbody><tr><td>{{列名}}</td><td>{{原定义}}</td><td>{{类型、长度、精度、非空、默认值}}</td><td>{{字段映射、单位与用途}}</td></tr></tbody>
-        </table>
-      </div>
-      <p>{{索引及列顺序、唯一性、外键和业务约束}}</p>
-      <p>{{存量数据、回填顺序、新数据默认行为、兼容与回退影响}}</p>
-    </details>
-  </section>
-
-  <section>
-    <h2>接口设计</h2>
-    <div class="sequence"><b>{{场景名称}}</b>{{调用顺序、关键标识传递和本地操作}}</div>
-    <p>{{调用方、公共约定和内部处理边界}}</p>
-    <!-- 与 API 清单同序。按接口复制 details，按字段复制 tr。 -->
-    <h3>{{业务分组}}</h3>
-    <details>
-      <summary><b>{{编号、业务名和变化类型}}</b><code>{{METHOD}} {{路径}}</code></summary>
-      <p>{{调用方、权限、触发条件、改动点和请求响应格式}}</p>
-      <h4>入参</h4>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>位置与字段</th><th>类型</th><th>必填条件</th><th>来源与约束</th></tr></thead>
-          <tbody><tr><td>{{位置、字段路径}}</td><td>{{类型}}</td><td>{{必填或条件}}</td><td>{{来源、长度、单位、枚举、默认值与关联关系}}</td></tr></tbody>
-        </table>
-      </div>
-      <h4>出参</h4>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>字段</th><th>类型</th><th>返回条件</th><th>含义与用途</th></tr></thead>
-          <tbody><tr><td>{{字段路径}}</td><td>{{类型}}</td><td>{{条件、可空性或分页规则}}</td><td>{{内容与后续用途}}</td></tr></tbody>
-        </table>
-      </div>
-      <details>
-        <summary><b>对象字段</b><code>{{对象名}}</code></summary>
-        <div class="scroll">
-          <table>
-            <thead><tr><th>字段路径</th><th>类型</th><th>输入及返回条件</th><th>含义与约束</th></tr></thead>
-            <tbody><tr><td>{{嵌套字段}}</td><td>{{类型}}</td><td>{{条件}}</td><td>{{层级、归属、取值和约束}}</td></tr></tbody>
-          </table>
-        </div>
-      </details>
-      <p>{{成功结果、状态变化、重复调用与数据一致性}}</p>
-      <p class="failure"><strong>异常处理　</strong>{{失败条件、错误码和提示、数据影响与调用方处理}}</p>
-    </details>
-  </section>
-</main>
+  {{technical}}
+</main>{{/technical}}
 </div>
 
 <script>

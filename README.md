@@ -35,8 +35,10 @@
 
 `design` 从原型、对话和实际调用中确认业务规则。涉及结果的分歧先在对话里解决，再按出稿日期保存一份方案和一份接口清单。
 
-- [HTML 模板](plugins/agent-skill-engineering/skills/design/templates/方案.html) 生成 `YYYY-MM-DD-需求名称-方案.html`。「需求方案」从顶部的无声演示逐步展开，支持拖动、进度条和方向键。正文独立说明术语、角色、场景、功能和验收。「数据与接口」可展开表结构、出入参、对象和异常处理。
-- [Markdown 模板](plugins/agent-skill-engineering/skills/design/templates/API清单.md) 生成 `YYYY-MM-DD-需求名称-API清单.md`，列全新增、改造、复用和停用的接口。同一份清单嵌在 HTML 里，单独打开方案也能下载。
+用一份 [MDX 源稿](plugins/agent-skill-engineering/skills/design/templates/方案.mdx)写正文、分步演示和接口。内置编译器只接受静态组件，运行需要 Node.js 18+，无需联网安装依赖。阅读成品只需浏览器。
+
+- `YYYY-MM-DD-需求名称-方案.html` 支持离线播放、拖动、方向键切换、场景与功能跳转，以及展开表结构和接口。HTML 内嵌可提取的 MDX，方便改稿。
+- `YYYY-MM-DD-需求名称-API清单.md` 从同一份接口定义生成。直接打开 HTML 也能下载相同的清单。
 
 没有接口时省去清单。只要需求或只要接口清单时直接说明。重新出稿保留旧版，日常开发不自动更新历史方案。
 

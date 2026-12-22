@@ -33,15 +33,15 @@ test("点名执行保留独立技能路径、项目知识和初始化迁移输�
   assert.ok(fs.existsSync(path.join(setup.workspace, ".codex/hooks.json")));
 });
 
-test("方案重出样例保留历史文档并携带两份设计模板", t => {
+test("方案重出样例保留历史文档并携带 MDX 源稿与离线编译器", t => {
   const { run } = fixture(t);
   const sample = run("design-reissue", "--natural");
   assert.match(read(sample.taskFile), /重新出一版/);
   assert.doesNotMatch(read(sample.taskFile), /\$design/);
   assert.match(read(path.join(sample.workspace, "docs/scratch/01-结算金额/2025-01-01-结算金额-方案.html")), /原价结算/);
   assert.ok(fs.existsSync(path.join(sample.skills, "design", "SOFTWARE.md")));
-  for (const file of ["方案.html", "API清单.md"]) {
-    assert.match(read(path.join(sample.skills, "design", "templates", file)), /出稿日期/);
+  for (const file of ["templates/方案.mdx", "scripts/render.mjs", "scripts/parser.mjs"]) {
+    assert.ok(fs.existsSync(path.join(sample.skills, "design", file)));
   }
   assert.equal(git(sample, "status", "--porcelain"), "");
 });

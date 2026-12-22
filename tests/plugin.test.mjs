@@ -72,18 +72,15 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
   }
 });
 
-test("设计技能随安装包提供两份模板，其他技能仍只分发文档与宿主说明", () => {
-  const design = path.join(skills, "design");
-  const guide = fs.readFileSync(path.join(design, "SOFTWARE.md"), "utf8");
-  for (const name of ["方案.html", "API清单.md"]) {
-    assert.ok(guide.includes(`(./templates/${name})`));
-    assert.ok(fs.statSync(path.join(design, "templates", name)).size > 0);
+test("仅 Design 分发编译器和渲染资源", () => {
+  const assets = new Set(["templates/方案.mdx", "templates/方案.html", "templates/branch.svg",
+    "templates/flow.svg", "scripts/render.mjs", "scripts/parser.mjs", "scripts/LICENSE"]);
+  for (const file of fs.readdirSync(skills, { recursive: true })) {
+    if (fs.statSync(path.join(skills, file)).isDirectory()) continue;
+    if (file.startsWith("design/") && assets.delete(file.slice(7))) continue;
+    assert.ok(file.endsWith(".md") || ["openai.yaml","LICENSE"].includes(path.basename(file)), file);
   }
-  for (const file of fs.readdirSync(skills, { recursive: true, withFileTypes: true })) {
-    if (file.isDirectory()) continue;
-    if (path.join(file.parentPath ?? file.path, file.name) === path.join(design, "templates", "方案.html")) continue;
-    assert.ok(file.name.endsWith(".md") || ["openai.yaml", "LICENSE"].includes(file.name), file.name);
-  }
+  assert.equal(assets.size, 0);
 });
 
 test("项目指令可直接使用", () => {

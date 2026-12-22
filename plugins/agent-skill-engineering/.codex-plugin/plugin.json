@@ -1,6 +1,6 @@
 {
   "name": "agent-skill-engineering",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "用具体场景打磨想法、制定方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
   "author": {
     "name": "zuozhi"
