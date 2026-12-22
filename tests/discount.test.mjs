@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 const prepare = fileURLToPath(new URL("../evals/skill-behavior/prepare.mjs", import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ase-discount-"));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const { workspace } = JSON.parse(execFileSync(process.execPath, [prepare, "impl-fallback"], {
+const cases = JSON.parse(fs.readFileSync(path.join(path.dirname(prepare), "cases.json"), "utf8"));
+const fallback = cases.some(c => c.id === "deliver-fallback") ? "deliver-fallback" : "impl-fallback";
+const { workspace } = JSON.parse(execFileSync(process.execPath, [prepare, fallback], {
   env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
 }));
 // 子进程应独立运行用例，不能继承父测试进程的递归检测标记。

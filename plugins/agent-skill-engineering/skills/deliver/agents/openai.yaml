@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deliver"
+  short_description: "按已定目标完成交付，从接手人的角度验证结果"
+  default_prompt: "用 $deliver 按刚才确定的方案做完，核对结果，说明还有哪些地方没有验证。"

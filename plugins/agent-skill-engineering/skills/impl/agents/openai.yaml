@@ -1,4 +1,0 @@
-interface:
-  display_name: "Impl"
-  short_description: "只精简本次引入的多余逻辑，验证需求并按业务结果本地提交"
-  default_prompt: "用 $impl 实现已确认的需求，检查有无多余改动，验证后本地提交。"

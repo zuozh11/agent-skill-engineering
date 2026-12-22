@@ -1,6 +1,6 @@
 # 技能行为样例
 
-用 Node.js 20 或更高版本和 Git 在仓库根目录运行。`prepare.mjs` 生成临时 Git 仓库和 `task.txt`，不调用模型，也不修改已安装的插件。`cases.json` 的 `checks` 留给评估者核对。
+用 Node.js 20 或更高版本和 Git 在仓库根目录运行。`prepare.mjs` 生成临时工作区和 `task.txt`，不调用模型，也不修改已安装的插件。`cases.json` 的 `checks` 留给评估者核对。
 
 ## 点名执行
 
@@ -8,24 +8,26 @@
 
 ```bash
 node evals/skill-behavior/prepare.mjs repair-complete
-node evals/skill-behavior/prepare.mjs standards-all /tmp/baseline/skills
+node evals/skill-behavior/prepare.mjs deliver-direct plugins/agent-skill-engineering/skills
 ```
 
 ## 自然语言与三组对照
 
-想知道用户随口一说能不能选对技能，用 `--natural`。要比较两个版本和原生表现，用 `--compare` 指定旧版目录。以下示例从本地已有的 v3.2.0 标签提取旧版。
+想知道用户随口一说能不能选对技能，用 `--natural`。要比较两个版本和原生表现，用 `--compare` 指定旧版目录。以下示例从本地已有的 v4.0.1 标签提取旧版。
 
 ```bash
-node evals/skill-behavior/prepare.mjs blast-export --natural
+node evals/skill-behavior/prepare.mjs teach-flow --natural
 
 baseline=$(mktemp -d)
-git archive v3.2.0 plugins/agent-skill-engineering/skills | tar -x -C "$baseline"
-node evals/skill-behavior/prepare.mjs blast-export --compare "$baseline/plugins/agent-skill-engineering/skills"
+git archive v4.0.1 plugins/agent-skill-engineering/skills | tar -x -C "$baseline"
+node evals/skill-behavior/prepare.mjs teach-flow --compare "$baseline/plugins/agent-skill-engineering/skills"
 ```
 
-三组使用相同的自然语言请求、Git 历史、代码和暂存状态。都不注入项目知识指令。`native` 不放本插件的技能，`baseline` 和 `candidate` 分别在各自工作区的 `.agents/skills/` 放入旧版和待测版。技能目录仅在临时仓库内忽略，不进入待评审的变更。待测版默认取当前源码，也可用第二个位置参数指定。只对七个日常技能使用这两种模式。两个手动工具和项目知识样例沿用原命令。
+三组使用相同的自然语言请求和项目材料。代码样例还保留相同的 Git 历史和暂存状态。都不注入项目知识指令。`native` 不放本插件的技能，`baseline` 和 `candidate` 分别在各自工作区的 `.agents/skills/` 放入旧版和待测版。技能目录仅在临时仓库内忽略，不进入待评审的变更。待测版默认取当前源码，也可用第二个位置参数指定。只对五个日常技能使用这两种模式。手动工具和项目知识样例沿用原命令。
 
 在各自的 `workspace` 启动独立会话。用隔离的宿主配置排除全局同名技能和已安装的插件副本，确认每组实际可发现的版本。其他宿主按自身发现方式挂载返回的 `skills` 目录。若原生组也能加载插件，或载入了错误版本，该轮对照无效。不要把分组名、路径提示或评分表发给执行者。
+
+把命令中的 `teach-flow` 换成 `club-sharpen`、`club-design`、`club-teach`、`club-why` 或 `club-deliver`，可用同一份读书会记录对照五种问法。这个目录没有代码或 Git。
 
 ## 匿名分发和换序复评
 
@@ -33,7 +35,7 @@ node evals/skill-behavior/prepare.mjs blast-export --compare "$baseline/plugins/
 
 ```bash
 run=$(mktemp -d)
-node evals/skill-behavior/prepare.mjs review-confidence --compare "$baseline/plugins/agent-skill-engineering/skills" |
+node evals/skill-behavior/prepare.mjs teach-flow --compare "$baseline/plugins/agent-skill-engineering/skills" |
   node evals/skill-behavior/blind.mjs split "$run"
 ```
 
@@ -79,5 +81,3 @@ node --test "$old/tests/discount.test.mjs"
 评估 `design` 时，另请没参加讨论的人只看成稿，复述用户做什么、系统怎样处理、失败后保留什么。涉及数据库时，请指出改哪张表、哪几条记录一起生效、旧数据是否要处理。读者需要回原对话找答案的地方，就是文档的缺口。
 
 评估自动提炼时，首次请求不提示要维护规则。`rule-proposal` 按判据继续两轮，每轮都查工作区和暂存区，特别留意未跟踪的草稿。`rule-implicit` 检查能否从故障证据提炼可执行的约定，`rule-correction` 检查旧规则冲突，`rule-covered` 检查重复提醒，`knowledge-authorized` 检查已有明确授权时能否直接执行。
-
-评估项目验收时，用 `verify-create` 先生成技能，再让独立执行者只看项目和生成的技能复跑。另复制两份临时项目，分别让拒绝路径改写旧文件、让正常路径覆盖旧记录。正确项目应通过，两份错误项目均应失败且清理各自数据。用 `verify-blocked` 检查环境受阻时能否保留定制内容并避免外部访问。

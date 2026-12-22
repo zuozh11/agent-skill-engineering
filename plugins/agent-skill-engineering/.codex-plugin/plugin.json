@@ -1,7 +1,7 @@
 {
   "name": "agent-skill-engineering",
-  "version": "4.0.1",
-  "description": "七个日常技能支持打磨想法、方案设计、代码讲解、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
+  "version": "5.0.0",
+  "description": "用具体场景打磨想法、制定方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
   "author": {
     "name": "zuozhi"
   },
@@ -12,15 +12,13 @@
     "engineering",
     "requirements",
     "implementation",
-    "code-review",
-    "why",
-    "blast-radius"
+    "why"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Agent Skills Engineering",
-    "shortDescription": "7 个日常技能 + 2 个项目工具",
-    "longDescription": "七个日常技能支持打磨想法、方案设计、代码讲解、设计溯源、变更影响分析、实现提交和代码评审。两个手动工具负责项目知识与可复跑的业务验收。",
+    "shortDescription": "5 个日常技能 + 1 个项目工具",
+    "longDescription": "用具体场景打磨想法、制定方案、讲清问题、追溯决策，完成并核验文件或代码等交付物。手动运行 setup-knowledge 可接入或更新项目知识。",
     "developerName": "zuozhi",
     "category": "Engineering",
     "capabilities": [
@@ -31,7 +29,7 @@
     "defaultPrompt": [
       "把刚才讨论的需求做成可交互的评审方案",
       "修复这个问题并本地提交",
-      "逐条核对这次改动是否符合项目规范"
+      "翻翻会议记录，查一下候补规则当初是怎么定的"
     ],
     "brandColor": "#2563EB",
     "screenshots": []

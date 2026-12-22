@@ -1,5 +1,5 @@
 interface:
-  display_name: "Setup Agent Skills"
+  display_name: "Setup Knowledge"
   short_description: "用 Markdown 接入项目约定，主动提炼规则，确认后写入"
 policy:
   allow_implicit_invocation: false

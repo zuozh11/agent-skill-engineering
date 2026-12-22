@@ -16,7 +16,7 @@ function fixture(t) {
   const run = (args, input) => JSON.parse(execFileSync(process.execPath, args, {
     cwd: dir, input, stdio: "pipe", env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
   }));
-  const groups = run(["prepare.mjs", "blast-export", "--compare", skills]);
+  const groups = run(["prepare.mjs", "teach-flow", "--compare", skills]);
   const split = (out = root) => run(["blind.mjs", "split", out], JSON.stringify(groups));
   const review = (...flags) => run(["blind.mjs", "review", root, ...flags]);
   return { root, groups, split, review };

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Code Review"
-  short_description: "按规范或需求构造反例，核实实际触发路径后给出问题和证据"
-  default_prompt: "用 $code-review 评审本次变更，分别核对工程规范和已确认需求。"

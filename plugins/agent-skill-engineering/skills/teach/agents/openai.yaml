@@ -1,4 +1,4 @@
 interface:
   display_name: "Teach"
-  short_description: "从一次实际操作入手，逐层讲清代码如何运行、为何这样设计"
-  default_prompt: "用 $teach 帮我读懂这段代码，拿一个具体例子讲讲它是怎么运行的。"
+  short_description: "从卡住的那一步开始，用同一个例子把过程和原因讲明白"
+  default_prompt: "用 $teach 拿一个具体例子，讲清楚这一步为什么会影响最后的结果。"

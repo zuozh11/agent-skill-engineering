@@ -10,9 +10,9 @@ const [codex] = json(".agents/plugins/marketplace.json").plugins;
 const [claude] = json(".claude-plugin/marketplace.json").plugins;
 const plugin = codex.source.path;
 const skills = path.join(root, plugin, "skills");
-const expected = ["blast-radius", "code-review", "design", "impl", "setup-agent-skills", "setup-verification", "sharpen", "teach", "why"];
+const expected = ["deliver", "design", "setup-knowledge", "sharpen", "teach", "why"];
 
-const manual = new Set(["setup-agent-skills", "setup-verification"]);
+const manual = new Set(["setup-knowledge"]);
 
 test("Codex 插件不注册或打包会话 Hook", () => {
   const manifest = json(`${plugin}/.codex-plugin/plugin.json`);
@@ -38,7 +38,7 @@ test("三个宿主指向同一个可独立安装的插件", () => {
   assert.ok(!fs.existsSync(path.join(root, "skills")), "仓库只维护一份技能");
 });
 
-test("发行包与 README 只提供七个日常技能和两个项目工具", () => {
+test("发行包与 README 只提供五个日常技能和一个项目工具", () => {
   const entries = fs.readdirSync(path.join(root, plugin), { recursive: true })
     .filter(file => path.basename(file) === "SKILL.md").sort();
   assert.deepEqual(entries, expected.map(name => path.join("skills", name, "SKILL.md")));
@@ -74,7 +74,7 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
 
 test("设计技能随安装包提供两份模板，其他技能仍只分发文档与宿主说明", () => {
   const design = path.join(skills, "design");
-  const guide = fs.readFileSync(path.join(design, "SKILL.md"), "utf8");
+  const guide = fs.readFileSync(path.join(design, "SOFTWARE.md"), "utf8");
   for (const name of ["方案.html", "API清单.md"]) {
     assert.ok(guide.includes(`(./templates/${name})`));
     assert.ok(fs.statSync(path.join(design, "templates", name)).size > 0);
@@ -87,7 +87,7 @@ test("设计技能随安装包提供两份模板，其他技能仍只分发文�
 });
 
 test("项目指令可直接使用", () => {
-  const setup = fs.readFileSync(path.join(skills, "setup-agent-skills/SKILL.md"), "utf8");
+  const setup = fs.readFileSync(path.join(skills, "setup-knowledge/SKILL.md"), "utf8");
   const blocks = setup.match(/<!-- project-knowledge:start -->[\s\S]*?<!-- project-knowledge:end -->/g);
   assert.equal(blocks?.length, 1);
   const [instructions] = blocks;
