@@ -37,7 +37,7 @@
 
 - `YYYY-MM-DD-需求名称-方案.html` 顶部是[带引导的交互原型](plugins/agent-skill-engineering/skills/walkthrough/PROTOTYPE.md)。打开即自动演示，原型按内容撑高。可随时接管，也可从左上角浮动工具栏暂停、选场景或隐藏引导。正文按角色列出操作和结果，数据设计、API 清单和前端联调说明可分别选用。
 - `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。只在需要清单时生成。
-- 前端联调说明按场景画出调用顺序和关键分支，配合步骤讲清字段传递与页面特有规则，省去纯后端处理。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作原型。
+- 数据库设计和前端联调说明可分别下载 Markdown。设计说明与逐列字段表分开。联调按改动选用字段映射、请求示例或调用图。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作原型。
 
 用 Node.js 18+ 从可运行样例起步。把 `方案.mdx`、`原型.html` 和 `引导.json` 换成自己的内容，工具栏、高亮和动效直接复用。成稿离线可用，无需安装依赖。
 

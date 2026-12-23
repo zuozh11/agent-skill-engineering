@@ -103,11 +103,13 @@ function compile(source, date, mode) {
     interfaces = [],
     frontend = [],
     overview = [],
-    checklist = [];
+    checklist = [],
+    databaseNotes = [],
+    frontendNotes = [];
   const endpoints = new Set();
   let page = business,
     frontendStart,
-    hasFlow = false,
+    hasFrontendBody = false,
     hasInterfaces = false,
     section = 0;
   const sections = { Technical: technical, Interfaces: interfaces, Frontend: frontend };
@@ -123,10 +125,16 @@ function compile(source, date, mode) {
     if (mergedHeadings.has(n)) continue;
     if (!n.props) {
       if (page === interfaces) checklist.push(raw(n));
+      if (page === technical) databaseNotes.push(raw(n));
+      if (page === frontend) {
+        frontendNotes.push(raw(n));
+        if (n.type !== "heading") hasFrontendBody = true;
+      }
       if (n.type === "heading" && n.depth === 2) {
         if (page.length) page.push("</section>");
         page.push(`<section id="s${++section}">`);
-      } else if (!page.length) fail(n, "正文请以二级标题开始");
+      } else if (page === frontend && !page.length) page.push("<section>");
+      else if (!page.length) fail(n, "正文请以二级标题开始");
       page.push(markdown([n]));
       continue;
     }
@@ -148,7 +156,8 @@ function compile(source, date, mode) {
     switch (n.name) {
       case "Flow":
         page.push(flow(n));
-        hasFlow = true;
+        frontendNotes.push(body(n));
+        hasFrontendBody = true;
         break;
       case "Role": {
         const rows = stories.filter(story => story.props.role === p.name).map(story => {
@@ -175,6 +184,7 @@ function compile(source, date, mode) {
         );
         break;
       case "Details":
+        if (page === technical) databaseNotes.push("### " + p.title + " · `" + p.code + "`", body(n));
         page.push(
           `<details><summary><b>${a.title}</b><code>${a.code}</code></summary>${markdown(n.children)}</details>`,
         );
@@ -205,8 +215,8 @@ function compile(source, date, mode) {
     }
   }
   if (["--prototype", "--text-only"].includes(mode) && !business.length) throw Error("缺少需求正文");
-  if ((frontendStart !== undefined || mode === "--frontend-only") && !hasFlow)
-    throw Error("前端联调说明需要 <Frontend /> 和调用图 Flow");
+  if ((frontendStart !== undefined || mode === "--frontend-only") && !hasFrontendBody)
+    throw Error("前端联调说明需要 <Frontend /> 和联调正文");
   if ((hasInterfaces || mode === "--api-only") && !overview.length) throw Error("接口区缺少 Api");
   const api = overview.length
     ? [
@@ -223,9 +233,11 @@ function compile(source, date, mode) {
     : "";
   const close = (parts) => (parts.length ? parts.join("\n") + "</section>" : "");
   if (mode === "--prototype-only") return { title, source: raw(heading) + "\n" };
+  const notes = (name, parts) => ["# " + title + " · " + name, "出稿日期　" + date, ...parts].join("\n\n") + "\n";
+  const frontendMd = notes("前端联调说明", frontendNotes);
   if (mode === "--frontend-only")
-    return { title, frontend: close(frontend), source: raw(heading) + "\n\n" + source.slice(frontendStart) };
-  return { title, api, technical: close(technical), interfaces: close(interfaces),
+    return { title, frontendMd, frontend: close(frontend), source: raw(heading) + "\n\n" + source.slice(frontendStart) };
+  return { title, api, frontendMd, databaseMd: notes("数据库设计", databaseNotes), technical: close(technical), interfaces: close(interfaces),
     frontend: close(frontend), business: close(business), source };
 }
 
@@ -320,7 +332,7 @@ function main(input, directory, ...args) {
   const files = new Map();
   if (mode !== "--api-only") {
     const pages = [
-      ["business", "read", "需求方案"], ["technical", "tech", "数据设计"],
+      ["business", "read", "需求方案"], ["technical", "tech", "数据库设计"],
       ["interfaces", "api", "API 清单"], ["frontend", "integration", "前端联调说明"],
     ].filter(([key]) => doc[key]);
     const tabs = pages.map(([key, id, label], i) =>
@@ -339,6 +351,8 @@ function main(input, directory, ...args) {
         业务模块: escape(doc.title),
         文件名前缀: escape(prefix),
         出稿日期: date,
+        数据库Base64: base64(doc.databaseMd || ""),
+        联调Base64: base64(doc.frontendMd || ""),
         清单Base64: base64(doc.api || ""),
         source: base64(doc.source),
       }),

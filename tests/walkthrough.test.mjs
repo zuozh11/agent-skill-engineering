@@ -8,6 +8,13 @@ import { fileURLToPath } from "node:url";
 
 const skill = fileURLToPath(new URL("../plugins/agent-skill-engineering/skills/walkthrough/", import.meta.url));
 const example = fs.readFileSync(path.join(skill, "templates/方案.mdx"), "utf8");
+function download(page, suffix) {
+  const files = [...page.matchAll(/download="([^"]+)" href="data:text\/markdown;charset=utf-8;base64,([^"]+)"/g)];
+  const file = files.find(([, name]) => name.endsWith(suffix));
+  assert.ok(file, suffix);
+  return Buffer.from(file[2], "base64").toString();
+}
+
 function workspace(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "walkthrough "));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -36,7 +43,13 @@ test("离线方案与下载清单同源，提取后重出不覆盖原稿", (t) =
   const page = fs.readFileSync(html, "utf8");
   const list = fs.readFileSync(api, "utf8");
   assert.ok(page.includes('download="' + path.basename(api) + '"'));
-  assert.equal(Buffer.from(page.match(/;base64,([^"]+)/)[1], "base64").toString(), list);
+  assert.equal(download(page, "API清单.md"), list);
+  const database = download(page, "数据库设计.md");
+  const frontend = download(page, "前端联调说明.md");
+  assert.match(database, /owner_id/);
+  assert.doesNotMatch(database, /<Details|<Technical|POST |<Frontend/);
+  assert.match(frontend, /POST \/reservations/);
+  assert.doesNotMatch(frontend, /owner_id|<Frontend|<Flow|接口总览/);
   assert.match(page, /02　提交预约/);
   assert.match(list, /## 02　提交预约/);
   assert.match(page, /href="#feature-1"/);
@@ -135,15 +148,25 @@ test("前端联调与 API 可独立选择，单发联调时连内嵌源稿也隔
   assert.doesNotMatch(fs.readFileSync(apiPlan, "utf8"), /id="integration"/);
   const files = render(requirements + front, "--text-only");
   assert.equal(files.length, 1);
-  assert.doesNotMatch(fs.readFileSync(files[0], "utf8"), /id="api"|download=|id="tech"/);
+  assert.doesNotMatch(fs.readFileSync(files[0], "utf8"), /id="api"|API清单.md|数据库设计.md|id="tech"/);
   const [only] = render(example, "--frontend-only");
   const html = fs.readFileSync(only, "utf8");
   assert.match(only, /前端联调说明.html$/);
-  assert.match(html, /<figure class="flow"[^>]*><ol>[^]*<ul>/);
+  assert.doesNotMatch(html, /<figure class="flow"/);
+  assert.equal(download(html, "前端联调说明.md"), download(fs.readFileSync(combined, "utf8"), "前端联调说明.md"));
+  const simple = "# 列表改动\n\n<Frontend />\n\n年度列表新增评价结论列，展示 `rows[].evaConclusion`。";
+  const [small] = render(simple, "--frontend-only");
+  assert.match(download(fs.readFileSync(small, "utf8"), "前端联调说明.md"), /evaConclusion/);
+  const flow = simple + "\n\n<Flow>\n\n1. 查询\n2. 展示\n\n- **失败** 重试\n\n</Flow>";
+  const [withFlow] = render(flow, "--frontend-only");
+  const diagram = fs.readFileSync(withFlow, "utf8");
+  assert.match(diagram, /<figure class="flow"[^>]*><ol>[^]*<ul>/);
+  assert.match(download(diagram, "前端联调说明.md"), /1\. 查询\n2\. 展示/);
+  assert.doesNotMatch(download(diagram, "前端联调说明.md"), /<Flow/);
   assert.doesNotMatch(html, /<video|数据模型|id="read"|API 清单|undefined|\{\{/);
   const recovered = run("--extract", only).stdout;
   assert.equal(recovered, "# 会议室预约\n\n" + front);
   assert.equal(render(recovered, "--frontend-only").length, 1);
-  assert.throws(() => render(plan, "--frontend-only"), /Flow/);
-  assert.throws(() => render(example.replace("1. 选择空闲时段", "选择空闲时段"), "--text-only"), /Flow/);
+  assert.throws(() => render(plan, "--frontend-only"), /Frontend/);
+  assert.throws(() => render(flow.replace("1. 查询", "查询"), "--frontend-only"), /Flow/);
 });

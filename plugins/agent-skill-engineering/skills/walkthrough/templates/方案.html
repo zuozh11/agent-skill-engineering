@@ -84,8 +84,11 @@
   .flow ol li+li:before { content:"↓"; position:absolute; left:50%; top:-20px; transform:translate(-50%,-50%); color:var(--blue); font-size:21px }
   .supplement { max-width:890px; margin:auto }
   .supplement section { margin-top:32px }
-  pre,code,td:first-child { font:13px/1.65 Menlo,monospace; color:#344078; white-space:pre-wrap; overflow-wrap:anywhere }
-  pre { background:#171b35; color:#f4f5ff; padding:21px 24px; border-radius:12px }
+  code,pre { font:14px/1.65 Menlo,monospace; color:#344078; white-space:pre-wrap; overflow-wrap:anywhere }
+  pre code { color:inherit; font:inherit; background:none; padding:0 }
+  :not(pre)>code { background:#f1f3fa; border-radius:4px; padding:2px 4px }
+  td code { font-size:13px }
+  pre { background:#171b35; color:#f4f5ff; padding:16px 20px; border-radius:8px; margin:14px 0 20px }
   details { border-top:1px solid var(--line); padding-bottom:0 }
   details[open] { padding-bottom:16px }
   summary { display:grid; grid-template-columns:minmax(145px,30%) minmax(0,1fr) 16px; padding:16px 0; list-style:none; cursor:pointer }
@@ -98,6 +101,17 @@
   td,th { padding:11px; overflow-wrap:anywhere; vertical-align:top; border-bottom:1px solid var(--line) }
   th { position:sticky; top:0; background:#eef0fc; color:#363e72 }
   th:first-child { width:29% }
+  #tech .scroll,#integration .scroll { max-height:none; margin:16px 0 26px }
+  #tech table,#integration table { table-layout:auto; line-height:1.65 }
+  #tech th:first-child,#integration th:first-child { width:auto }
+  #tech th,#integration th { white-space:nowrap }
+  #tech td:first-child { min-width:9em }
+  #tech td code,#integration td code { white-space:nowrap; background:none; padding:0 }
+  #tech h3,#integration h3 { margin-top:26px }
+  #integration li+li { margin-top:6px }
+  #integration .flow li { margin-top:0 }
+  #tech summary { grid-template-columns:auto 1fr 16px }
+  #tech summary code { justify-self:end }
   .failure { background:#fff5ee; padding:12px 16px; font-size:14px }
   @media(max-width:890px){
     .wrap { padding:0 22px }
@@ -127,7 +141,8 @@
     .stories td { display:grid; grid-template-columns:46px 1fr; margin-top:6px }
     .stories td:before { content:"操作"; color:var(--sub); font-size:13px; line-height:1.9 }
     .stories td:last-child:before { content:"结果" }
-    summary { grid-template-columns:1fr 20px; gap:4px }
+    summary,#tech summary { grid-template-columns:1fr 20px; gap:4px }
+    #tech summary code { justify-self:start }
     summary code { grid-row:2; grid-column:1/-1 }
     table { min-width:555px }
   }
@@ -159,7 +174,7 @@
 </main>{{/business}}
 
 {{#technical}}<main class="supplement" id="tech" role="tabpanel" aria-labelledby="technical" hidden>
-  <div class="row"><h1>数据设计</h1><small>{{需求名称}}　/　{{出稿日期}}</small></div>
+  <div class="row"><h1>数据库设计</h1><a download="{{文件名前缀}}-数据库设计.md" href="data:text/markdown;charset=utf-8;base64,{{数据库Base64}}">下载 Markdown ↓</a></div>
   {{technical}}
 </main>{{/technical}}
 
@@ -169,7 +184,7 @@
 </main>{{/interfaces}}
 
 {{#frontend}}<main class="supplement" id="integration" role="tabpanel" aria-labelledby="frontend" {{frontendHidden}}>
-  <div class="row"><h1>前端联调说明</h1><small>{{需求名称}}　/　{{出稿日期}}</small></div>
+  <div class="row"><h1>前端联调说明</h1><a download="{{文件名前缀}}-前端联调说明.md" href="data:text/markdown;charset=utf-8;base64,{{联调Base64}}">下载 Markdown ↓</a></div>
   {{frontend}}
 </main>{{/frontend}}
 </div>
