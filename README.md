@@ -56,7 +56,11 @@ node "$WALK/scripts/render.mjs" "$WORK/方案.mdx" "$WORK/成稿"
 
 代码在 Git 仓库验收通过后默认本地提交。可指定不提交，或只提交已有改动。推送和改写历史需要明确授权。
 
-## 升级到 6.0
+## 升级到 7.0
+
+完整方案默认嵌入可操作的引导原型。移除了 `--video`、`--extract-video` 和 `Chapter`。已有 HTML 仍能离线播放。改稿时用 `--extract` 提取旧 MDX，移除章节时间标记，在同目录补上 `原型.html` 和 `引导.json`。只需正文时用 `--text-only`。
+
+### 从 6.0 以前升级
 
 `design` 改名为 `walkthrough`。脚本和快捷指令请改用新名称。已有离线方案仍可阅读。重出旧版时，可提取内嵌的 MDX，移除 `Step`、`Chapter`，按实际操作场景补做原型和引导。命令见[出稿说明](plugins/agent-skill-engineering/skills/walkthrough/SOFTWARE.md)。
 
