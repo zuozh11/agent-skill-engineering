@@ -4,10 +4,9 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
 <style>
-  html, body { margin:0; height:100%; overflow:hidden }
-  body { display:flex; flex-direction:column }
-  #walkthrough { flex:none; height:116px; z-index:1 }
-  #viewport { overflow:auto; isolation:isolate }
+  html, body { margin:0; overflow:hidden }
+  #walkthrough { position:relative; height:116px; z-index:1 }
+  #viewport { overflow-x:auto; isolation:isolate }
   #product { display:flow-root; position:relative }
   #product [hidden] { display:none!important }
 </style>
@@ -126,7 +125,7 @@
   function arrange() {
     const height = panel.hidden ? 46 : Math.max(panel.offsetWidth < 650 ? 158 : 124, panel.offsetHeight + 24);
     host.style.height = height + 'px';
-    const total = height + product.offsetHeight + 2;
+    const total = height + document.getElementById('viewport').offsetHeight;
     if (total !== lastHeight) {
       parent.postMessage({ type:'walkthrough:size', height:total }, '*');
       lastHeight = total;
@@ -220,7 +219,7 @@
     if (suspended || document.hidden || panel.hidden || action === 'wait') return;
     const ms = current.ms ?? Math.max(2400, current.notes.map(n => n[1]).join('').length*85);
     // After a result, carry the guide to the next entry even in manual mode.
-    // This timer can only move the guide. Only explicit playback can operate the product.
+    // This timer can only move the guide. Only playback can operate the product.
     if (action === 'look') {
       const next = scenes[scenes.indexOf(scene)+1];
       if (!next || dialog()) return playback(false);
@@ -295,10 +294,11 @@
 
   // Prefer the most specific visible state. Re-selecting a completed task should show its entry again.
   const states = item => item.steps.slice(1).reverse().filter(step => visible(step.when).length);
-  let previousResult;
+  let previousResult, started = false;
   function refresh(start = false) {
     arrange();
     if (panel.hidden || suspended || document.hidden) return;
+    if (!started) { started = true; playing = true; }
     const modal = dialog();
     if (pending && !modal) {
       pending = false;
@@ -391,7 +391,7 @@
     requestAnimationFrame(() => { if (current && !suspended) reveal(); });
   });
   const observer = new ResizeObserver(update);
-  observer.observe(product);
+  observer.observe(document.getElementById('viewport'));
   observer.observe(panel);
   new MutationObserver(update).observe(product, { childList:true, subtree:true, attributes:true, characterData:true });
   refresh(true);

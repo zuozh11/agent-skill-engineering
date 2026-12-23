@@ -41,25 +41,31 @@
   :target { scroll-margin-top:12px }
   h3:target,dt:target { background:var(--light) }
 
-  .prototype { display:block; border:0; width:100%; height:590px; max-height:calc(100svh - 86px); margin:16px auto 32px }
+  .prototype { display:block; border:0; width:100%; margin:16px auto 32px }
   .standalone { padding:4px 18px }
-  .standalone .prototype { margin:0; max-height:calc(100svh - 8px) }
+  .standalone .prototype { margin:0 }
 
   .page { margin-top:32px; display:grid; grid-template-columns:180px minmax(0,1fr); gap:6%; padding:0 3% }
   aside { position:sticky; top:110px; align-self:start }
   aside a { display:block; padding:5px 0 }
-  aside span,.case .row span { font:12px Menlo,monospace; color:#78809c; margin-right:12px }
+  aside span { font:12px Menlo,monospace; color:#78809c; margin-right:12px }
   dl { margin:0 }
   dl>div { display:grid; grid-template-columns:148px minmax(0,1fr); gap:15px; padding:13px 0; border-top:1px solid var(--line) }
   dt { font-weight:600 }
   dd { margin:0; color:var(--sub) }
-  .case { padding:17px 0; border-top:1px solid var(--line) }
-  .case .row b { font-size:17px }
-  .case .row a,#accept a { font-size:14px; color:var(--blue) }
-  .case dl { margin-top:9px }
-  .case dl>div { grid-template-columns:94px 1fr; padding:3px 0; border:0 }
-  .case dt { font:600 14px/2 Menlo,monospace; color:var(--blue) }
-  .case dd a { color:var(--ink) }
+  .role + .role { margin-top:32px }
+  .role h3 { margin:0; font-size:19px; line-height:1.35; border-left:3px solid var(--blue); padding-left:10px }
+  .role p { margin:8px 0 15px; font-size:15px; line-height:1.65 }
+  .stories { font-size:15px; line-height:1.65 }
+  .stories th,.stories td { padding:12px 14px; position:static }
+  .stories thead th { font-size:13px; color:var(--sub); padding-block:8px; background:#f5f6fb }
+  .stories th:first-child { width:24% }
+  .stories th:nth-child(2) { width:40% }
+  .stories tbody th { background:none; font-weight:600; text-align:left }
+  .stories a { color:var(--blue) }
+  .stories a:hover { text-decoration:underline }
+  .stories td:last-child { color:var(--sub) }
+  .stories tr { break-inside:avoid }
   .sequence { padding:14px 18px; background:var(--light); font-size:15px; border-radius:10px; margin:12px 0 }
   .sequence b { color:var(--blue); margin-right:10px }
   .flow { margin:20px 0 26px; padding:24px; background:#f6f8fc; border-radius:12px }
@@ -114,8 +120,13 @@
     .prototype { margin:10px 0 24px }
     .standalone { padding-inline:8px }
     dl>div { grid-template-columns:102px 1fr; gap:8px }
-    .case dl>div { grid-template-columns:75px 1fr }
-    .case dt { font-size:13px }
+    .stories,.stories tbody,.stories tr,.stories tbody th:first-child { display:block; width:100%; min-width:0 }
+    .stories thead { display:none }
+    .stories tr { border-top:1px solid var(--line); padding:13px 0 }
+    .stories th,.stories td { padding:0; border:0 }
+    .stories td { display:grid; grid-template-columns:46px 1fr; margin-top:6px }
+    .stories td:before { content:"操作"; color:var(--sub); font-size:13px; line-height:1.9 }
+    .stories td:last-child:before { content:"结果" }
     summary { grid-template-columns:1fr 20px; gap:4px }
     summary code { grid-row:2; grid-column:1/-1 }
     table { min-width:555px }
@@ -200,11 +211,6 @@
     link.append(index, section.querySelector('h2').textContent);
     document.querySelector('aside').append(link);
   });
-  document.querySelectorAll('.case').forEach((story, i) => {
-    const role = story.querySelector('dd a');
-    role.textContent = byId(role.hash.slice(1)).textContent;
-    story.querySelector('b').prepend(number(i + 1) + '　');
-  });
 </script>{{/plan}}
 {{#prototype}}<script type="application/json" id="design-prototype">{{prototype}}</script>
 <script>
@@ -214,7 +220,7 @@
     if (event.source !== frame.contentWindow) return;
     const data = event.data;
     if (data?.type === 'walkthrough:size' && Number.isFinite(data.height))
-      frame.style.height = Math.max(160, Math.min(4000, data.height)) + 'px';
+      frame.style.height = Math.ceil(data.height) + 'px';
     if (data?.type === 'walkthrough:download' && data.file instanceof File &&
         frame.getClientRects().length && navigator.userActivation.isActive) {
       const link = document.createElement('a');

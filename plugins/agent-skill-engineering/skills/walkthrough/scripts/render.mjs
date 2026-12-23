@@ -83,6 +83,21 @@ function compile(source, date, mode) {
     }
   }
 
+  // Older drafts kept the list of roles and the following scenarios in separate sections.
+  const stories = nodes.filter(n => n.name === "Scenario");
+  const mergedHeadings = new Set();
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].name !== "Role" || nodes[i-1]?.type !== "heading" || nodes[i-1].depth !== 2) continue;
+    let j = i;
+    while (nodes[j]?.name === "Role") j++;
+    const next = nodes[j];
+    if (next?.type === "heading" && next.depth === 2 && nodes[j+1]?.name === "Scenario"
+        && /^(使用|业务)场景$/.test(next.children[0]?.value)) {
+      mergedHeadings.add(next);
+      nodes[i-1].children = [{ type: "text", value: "角色与使用场景" }];
+    }
+  }
+
   const business = [],
     technical = [],
     interfaces = [],
@@ -105,6 +120,7 @@ function compile(source, date, mode) {
     return `href="#${id}"`;
   };
   for (const n of nodes) {
+    if (mergedHeadings.has(n)) continue;
     if (!n.props) {
       if (page === interfaces) checklist.push(raw(n));
       if (n.type === "heading" && n.depth === 2) {
@@ -134,16 +150,24 @@ function compile(source, date, mode) {
         page.push(flow(n));
         hasFlow = true;
         break;
-      case "Role":
-        page.push(`<dl><div><dt id="${ids.Role.get(p.name)}">${a.name}</dt><dd>${a.scope}</dd></div></dl>`);
+      case "Role": {
+        const rows = stories.filter(story => story.props.role === p.name).map(story => {
+          const { title, action, benefit, feature } = story.props;
+          return `<tr><th scope="row"><a ${link(story, "Feature", feature)} title="${escape(feature)}">${escape(title)} ↗</a></th>
+            <td>${escape(action)}</td><td>${escape(benefit)}</td></tr>`;
+        });
+        const id = ids.Role.get(p.name);
+        page.push(`<div class="role"><h3 id="${id}">${a.name}</h3><p>${a.scope}</p>`);
+        if (rows.length) page.push(`<table class="stories" aria-labelledby="${id}">
+          <thead><tr><th>场景</th><th>操作</th><th>结果</th></tr></thead><tbody>${rows.join("\n")}</tbody></table>`);
+        page.push("</div>");
         break;
+      }
       case "Feature":
         page.push(`<h3 id="${ids.Feature.get(p.name)}">${a.name}</h3>`);
         break;
       case "Scenario":
-        page.push(`<div class="case"><div class="row"><b>${a.title}</b><a ${link(n, "Feature", p.feature)}>功能说明 ↗</a></div>
-          <dl><div><dt>AS A</dt><dd><a ${link(n, "Role", p.role)}>${a.role}</a></dd></div>
-          <div><dt>I WANT</dt><dd>${a.action}</dd></div><div><dt>SO THAT</dt><dd>${a.benefit}</dd></div></dl></div>`);
+        if (!ids.Role.has(p.role)) fail(n, "未定义的角色：" + p.role);
         break;
       case "Check":
         page.push(

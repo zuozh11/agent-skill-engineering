@@ -40,6 +40,14 @@ test("离线方案与下载清单同源，提取后重出不覆盖原稿", (t) =
   assert.match(page, /02　提交预约/);
   assert.match(list, /## 02　提交预约/);
   assert.match(page, /href="#feature-1"/);
+  assert.match(page, /<h2>角色与使用场景<\/h2>/);
+  assert.equal(page.match(/<th scope="row">/g).length, 4);
+  assert.doesNotMatch(page, /AS A|I WANT|SO THAT/);
+  const legacy = source.replace("角色与使用场景", "参与角色").replace("<Scenario ", "## 使用场景\n\n<Scenario ");
+  const [old] = render(legacy.replace("# 会议室预约", "# 旧稿"), "--text-only");
+  const merged = fs.readFileSync(old, "utf8");
+  assert.match(merged, /<h2>角色与使用场景<\/h2>/);
+  assert.doesNotMatch(merged, /<h2>使用场景<\/h2>/);
   assert.doesNotMatch(page, /undefined|\{\{/);
   const recovered = run("--extract", html).stdout;
   assert.equal(recovered, source);
@@ -95,6 +103,10 @@ test("脚手架按场景生成离线原型，单独预览与整份方案均能�
   assert.match(name, /引导原型\.html$/);
   const standalone = fs.readFileSync(name, "utf8");
   assert.match(standalone, /<iframe /);
+  for (const output of [page, standalone]) {
+    assert.doesNotMatch(output, /\.prototype\s*\{[^}]*max-height|Math.min\(4000/);
+    assert.match(output, /frame.style.height = Math.ceil\(data.height\)/);
+  }
   assert.doesNotMatch(standalone, /<article>|<header>|数据设计|API 清单|<video/);
   assert.equal(run("--extract", name).stdout, "# 会议室预约\n");
   assert.equal(run("--unpack", name, path.join(dir,"预览")).status, 0);

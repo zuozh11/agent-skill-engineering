@@ -35,7 +35,7 @@
 
 `walkthrough` 给使用者和评审人讲清方案。按角色和主要操作组织引导，每个场景都能单独试，也能连起来演示。只要口头解释或一张表时，按需直接回答。
 
-- `YYYY-MM-DD-需求名称-方案.html` 顶部是[带引导的交互原型](plugins/agent-skill-engineering/skills/walkthrough/PROTOTYPE.md)。按提示亲手操作页面和弹窗，看完结果，引导会接到下一处入口。也可跳到任意场景。左上角的浮动工具栏可拖动、隐藏，也可开启自动演示。正文讲清使用场景和规则，数据设计、API 清单和前端联调说明可分别选用。
+- `YYYY-MM-DD-需求名称-方案.html` 顶部是[带引导的交互原型](plugins/agent-skill-engineering/skills/walkthrough/PROTOTYPE.md)。打开即自动演示，原型按内容撑高。可随时接管，也可从左上角浮动工具栏暂停、选场景或隐藏引导。正文按角色列出操作和结果，数据设计、API 清单和前端联调说明可分别选用。
 - `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。只在需要清单时生成。
 - 前端联调说明按场景画出调用顺序和关键分支，配合步骤讲清字段传递与页面特有规则，省去纯后端处理。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作原型。
 
