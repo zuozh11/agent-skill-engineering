@@ -1,0 +1,38 @@
+[
+  {
+    "title": "查空闲",
+    "steps": [
+      {"notes": [["#available", "先回到会议室列表，查看今天的可用时段。"]]},
+      {"when": "#filter", "notes": [["#filter label", "先选楼层。留空可以查所有会议室。"], ["#filter .primary", "点查询，查看今天各时段的占用情况。"]]},
+      {"when": ".rooms[data-result=filtered]", "notes": [["thead th:nth-child(3)", "对照时间找合适的场次。"], ["thead th:nth-child(4)", "空闲的场次可以直接预约。"]]}
+    ]
+  },
+  {
+    "title": "预约",
+    "steps": [
+      {"notes": [["#available", "进入会议室列表，找一个空闲时段。"]]},
+      {"when": "#filter:not([hidden]) + .table:not(:has(.book))", "action": "look", "notes": [["tbody", "当前楼层没有空闲时段。回到查询条件试试其他楼层。"]]},
+      {"when": ".book", "notes": [["thead th:nth-child(3)", "先核对时间。"], [".book", "点对应行的预约，填写会议主题。"]]},
+      {"when": ".modal input:enabled", "value": "方案评审", "notes": [[".modal p", "核对会议室和时段。"], [".modal input", "填入会议主题，方便稍后查找。"]]},
+      {"when": ".modal input:enabled:valid", "notes": [["footer .primary", "点确定，占用这个时段。"]]},
+      {"when": ".rooms[data-result=booked]", "notes": [["tr[data-reserved] td:nth-child(4)", "预约成功，这个时段已不能重复预约。"], ["#mine", "在我的预约里可以查看会议主题。"]]}
+    ]
+  },
+  {
+    "title": "查预约",
+    "steps": [
+      {"notes": [["#mine", "点我的预约，查看自己订下的会议室。"]]},
+      {"when": "#mine[aria-selected=true]", "notes": [["thead th:nth-child(3)", "按时间核对日程。"], ["thead th:nth-child(4)", "这里显示预约时填写的主题。"]]}
+    ]
+  },
+  {
+    "title": "取消预约",
+    "steps": [
+      {"notes": [["#mine", "先点我的预约，找到要取消的会议。"]]},
+      {"when": ".rooms:not(:has(.cancel)) #mine[aria-selected=true]", "action":"look", "notes": [["tbody", "目前没有可取消的预约。"]]},
+      {"when": ".cancel", "notes": [[".cancel", "在要释放的时段旁点取消预约。"]]},
+      {"when": ".modal:has(input:disabled) [role=dialog]", "notes": [[".modal p", "核对会议室、时间和主题。"], ["footer .primary", "确认取消后，其他人就能预约这个时段。"]]},
+      {"when": ".rooms[data-result=cancelled]", "notes": [["tbody", "这条预约已从你的日程中移除。"]]}
+    ]
+  }
+]

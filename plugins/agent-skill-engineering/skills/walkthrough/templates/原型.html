@@ -1,0 +1,128 @@
+<style>
+  .rooms { font:14px/1.5 system-ui,sans-serif; color:#23324a; border:1px solid #dfe5ed; border-radius:8px; min-height:378px; overflow:hidden }
+  .rooms * { box-sizing:border-box }
+  .rooms [hidden] { display:none!important }
+  .rooms button, .rooms select, .rooms input { font:inherit; color:inherit; padding:6px 14px; background:white; border:1px solid #cdd6e2; border-radius:4px }
+  .rooms button, .rooms select { cursor:pointer }
+  .rooms button:hover { color:#185bbf; background:#f2f7ff }
+  .rooms .primary { background:#2866c5; border-color:#2866c5; color:white }
+  .rooms .primary:hover { background:#174da1; color:white }
+  .rooms nav, .rooms form, .rooms footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+  .rooms nav { border-bottom:1px solid #e2e6ee; padding:0 20px; gap:26px }
+  .rooms nav button, .rooms td button { border:none; padding:12px 0; border-radius:0 }
+  .rooms [aria-selected=true] { color:#185bbf; box-shadow:inset 0 -3px #2866c5; font-weight:600 }
+  .rooms #filter { padding:18px 20px }
+  .rooms select { margin-left:8px }
+  .rooms .table { overflow:auto }
+  .rooms table { width:100%; border-collapse:collapse; text-align:left; white-space:nowrap }
+  .rooms th, .rooms td { padding:12px 20px; border-bottom:1px solid #e9edf3 }
+  .rooms th { background:#f4f7fb; color:#50617a; font-weight:500 }
+  .rooms td button { color:#185bbf; padding:2px 0 }
+  .rooms .modal { position:absolute; inset:0; display:grid; place-items:center; background:#10234552; padding:12px }
+  .rooms [role=dialog] { display:block; padding:20px; width:min(395px,100%); background:white; border-radius:8px; box-shadow:0 8px 34px #14203b26 }
+  .rooms h2 { font-size:18px; margin:0 }
+  .rooms input { display:block; width:100%; margin-top:6px }
+  .rooms footer { justify-content:flex-end; margin-top:22px }
+  @media(max-width:550px) { .rooms th,.rooms td { padding:10px } }
+</style>
+<div class="rooms">
+  <nav role="tablist" aria-label="会议室预约">
+    <button id="available" role="tab" aria-selected="true">会议室</button>
+    <button id="mine" role="tab" aria-selected="false">我的预约</button>
+  </nav>
+  <form id="filter">
+    <label>楼层<select name="floor"><option value="">全部</option><option>2 楼</option><option>3 楼</option></select></label>
+    <button class="primary">查询</button>
+    <button type="reset">重置</button>
+  </form>
+  <div class="table"><table><thead></thead><tbody></tbody></table></div>
+  <div class="modal" hidden>
+    <form role="dialog" aria-modal="true" aria-labelledby="room-title">
+      <h2 id="room-title"></h2>
+      <p></p>
+      <label>会议主题<input name="topic" maxlength="50" required pattern=".*\S.*"></label>
+      <footer><button type="button">返回</button><button class="primary">确定</button></footer>
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  const app = document.querySelector('.rooms');
+  const $ = selector => app.querySelector(selector);
+  const filter = $('#filter'), modal = $('.modal'), form = $('[role=dialog]'), topic = form.elements.topic;
+  const slots = [
+    ['201', 8, '09:00–10:00'], ['202', 12, '09:00–10:00', '部门周会'],
+    ['301', 6, '10:00–11:00'], ['302', 16, '14:00–15:00', '项目评审'],
+    ['303', 10, '15:00–16:00'], ['305', 8, '16:00–17:00']
+  ];
+  let mine = false, floor = '', selected, trigger;
+
+  function render() {
+    $('#available').setAttribute('aria-selected', !mine);
+    $('#mine').setAttribute('aria-selected', mine);
+    filter.hidden = mine;
+    $('thead').innerHTML = '<tr><th>会议室</th><th>人数</th><th>时间</th><th>' + (mine ? '会议主题' : '状态') + '</th><th>操作</th></tr>';
+    $('tbody').replaceChildren();
+    const rows = mine && selected ? [selected, ...slots.filter(s => s !== selected)] : slots;
+    for (const slot of rows) {
+      const [room, seats, time, title] = slot;
+      if (mine ? !title : floor && room[0] !== floor[0]) continue;
+      const row = $('tbody').insertRow();
+      if (slot === selected && title) row.dataset.reserved = '';
+      for (const text of [room, seats, '今天 ' + time, mine ? title : title ? '已预约' : '空闲'])
+        row.insertCell().textContent = text;
+      const cell = row.insertCell();
+      if (!mine && title) continue;
+      const button = document.createElement('button');
+      button.className = mine ? 'cancel' : 'book';
+      button.textContent = mine ? '取消预约' : '预约';
+      button.onclick = () => {
+        selected = slot;
+        trigger = button;
+        app.dataset.result = '';
+        $('#room-title').textContent = mine ? '确认取消预约？' : '预约会议室';
+        $('.modal p').textContent = room + ' 会议室 · 今天 ' + time + (mine ? ' · ' + title : '');
+        topic.value = '';
+        topic.disabled = topic.parentElement.hidden = mine;
+        modal.hidden = false;
+        for (const el of app.children) if (el !== modal) el.inert = true;
+        (mine ? $('footer button') : topic).focus({ preventScroll:true });
+      };
+      cell.append(button);
+    }
+    if (!$('tbody').children.length) {
+      const cell = $('tbody').insertRow().insertCell();
+      cell.colSpan = 5;
+      cell.textContent = '暂无预约';
+    }
+  }
+
+  function close() {
+    modal.hidden = true;
+    for (const el of app.children) el.inert = false;
+    trigger.focus({ preventScroll:true });
+  }
+  $('footer button').onclick = close;
+  form.onkeydown = event => { if (event.key === 'Escape') close(); };
+  form.onsubmit = event => {
+    event.preventDefault();
+    selected[3] = mine ? '' : topic.value.trim();
+    app.dataset.result = mine ? 'cancelled' : 'booked';
+    close();
+    render();
+  };
+  filter.onsubmit = event => {
+    event.preventDefault();
+    floor = filter.elements.floor.value;
+    app.dataset.result = 'filtered';
+    render();
+  };
+  filter.onreset = () => { floor = ''; app.dataset.result = ''; render(); };
+  for (const tab of app.querySelectorAll('[role=tab]')) tab.onclick = () => {
+    mine = tab.id === 'mine';
+    app.dataset.result = '';
+    render();
+  };
+  render();
+})();
+</script>

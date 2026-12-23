@@ -9,7 +9,7 @@
 | 我的请求 | 用哪个技能 | 回答里最有用的部分 |
 | --- | --- | --- |
 | 能不能同时通知所有人，谁先回就给谁？ | [sharpen](plugins/agent-skill-engineering/skills/sharpen/SKILL.md) | 如果第一位还在承诺的十分钟内，第二位先回复怎么办？先分清要缩短空等，还是改变排队顺序。 |
-| 把候补交接方案讲给下一班志愿者看。 | [walkthrough](plugins/agent-skill-engineering/skills/walkthrough/SKILL.md) | 拿同一个座位演示怎样顺延。值班人能判断谁还有确认权，迟到的回复该怎么处理。 |
+| 把候补交接方案讲给下一班志愿者看。 | [walkthrough](plugins/agent-skill-engineering/skills/walkthrough/SKILL.md) | 跟着引导查队列、通知候补、登记确认、处理超时，看看下一班接手时能查到什么。 |
 | 小林明明排第一，怎么没轮到？ | [teach](plugins/agent-skill-engineering/skills/teach/SKILL.md) | 沿同一席位画出时间线，指出小林的保留期何时结束、小周何时确认。 |
 | 为什么定十分钟？ | [why](plugins/agent-skill-engineering/skills/why/SKILL.md) | 查提案和定稿。记录如果只解释了为何限时，就保留“为何恰好十分钟”这个未知。 |
 | 把今晚的结果写进交接文件。 | [deliver](plugins/agent-skill-engineering/skills/deliver/SKILL.md) | 写好并核对交接记录，明确小周已确认、小林超时、无需再通知下一位。 |
@@ -28,18 +28,27 @@
 ## 同一个需求，三种用法
 
 - `sharpen` 采购员想一次给多行报价定标。帮我想想，最后一行报价失效时，前面几行该怎么办？
-- `walkthrough` 给采购员讲清批量定标方案。演示正常提交、报价错行和审计写入失败，说明哪些记录一起生效或回滚。
+- `walkthrough` 给采购员讲清批量定标方案。带我查报价、勾选定标行、提交和查结果，说明报价错行时哪些记录一起回滚。
 - `deliver` 定标时校验每份报价是否属于当前行。任一行不匹配，整批不落库。只改后端，先别提交。
 
 ### 先看懂方案，再按需查细节
 
-`walkthrough` 给使用者和评审人讲清方案。沿用 `teach` 的讲法，跟着同一个例子看操作、结果和容易忽略的例外。只要口头解释或一张表时，按需直接回答。
+`walkthrough` 给使用者和评审人讲清方案。按角色和主要操作组织引导，每个场景都能单独试，也能连起来演示。只要口头解释或一张表时，按需直接回答。
 
-- `YYYY-MM-DD-需求名称-方案.html` 顶部是一条能独立看懂的[无声讲解视频](plugins/agent-skill-engineering/skills/walkthrough/VIDEO.md)。可以拖动、按章节回看、下载 MP4。正文讲清使用场景和规则，数据设计、API 清单和前端联调说明可分别选用。
+- `YYYY-MM-DD-需求名称-方案.html` 顶部是[带引导的交互原型](plugins/agent-skill-engineering/skills/walkthrough/PROTOTYPE.md)。按提示亲手操作页面和弹窗，看完结果，引导会接到下一处入口。也可跳到任意场景。左上角的浮动工具栏可拖动、隐藏，也可开启自动演示。正文讲清使用场景和规则，数据设计、API 清单和前端联调说明可分别选用。
 - `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。只在需要清单时生成。
-- 前端联调说明按场景画出调用顺序和关键分支，配合步骤讲清字段传递与页面特有规则，省去纯后端处理。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作视频。
+- 前端联调说明按场景画出调用顺序和关键分支，配合步骤讲清字段传递与页面特有规则，省去纯后端处理。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作原型。
 
-成稿可离线打开，能从 HTML 取回源稿和视频。重新出稿保留旧版。编译需要 Node.js 18+，嵌入视频还需要 FFmpeg 和 ffprobe。内置[制片样例](plugins/agent-skill-engineering/skills/walkthrough/templates/scene.mjs)在临时目录用 `@napi-rs/canvas` 绘制，成品无需安装依赖。
+用 Node.js 18+ 从可运行样例起步。把 `方案.mdx`、`原型.html` 和 `引导.json` 换成自己的内容，工具栏、高亮和动效直接复用。成稿离线可用，无需安装依赖。
+
+```sh
+WALK="$PWD/plugins/agent-skill-engineering/skills/walkthrough"
+WORK="$(mktemp -d)"
+node "$WALK/scripts/render.mjs" --init "$WORK"
+node "$WALK/scripts/render.mjs" "$WORK/方案.mdx" "$WORK/成稿"
+```
+
+只要原型时给最后一条命令加 `--prototype-only`。改稿时用 `--unpack 方案.html 新目录` 取回源文件，重出保留旧版。
 
 ### 交付与维护
 
@@ -49,7 +58,7 @@
 
 ## 升级到 6.0
 
-`design` 改名为 `walkthrough`。脚本和快捷指令请改用新名称。已有离线方案仍可阅读。重出旧版时，可提取内嵌的 MDX，把 `Step` 分步图改编成独立镜头，用 `Chapter` 标记回看位置。命令见[出稿说明](plugins/agent-skill-engineering/skills/walkthrough/SOFTWARE.md)。
+`design` 改名为 `walkthrough`。脚本和快捷指令请改用新名称。已有离线方案仍可阅读。重出旧版时，可提取内嵌的 MDX，移除 `Step`、`Chapter`，按实际操作场景补做原型和引导。命令见[出稿说明](plugins/agent-skill-engineering/skills/walkthrough/SOFTWARE.md)。
 
 ### 从 4.x 升级
 

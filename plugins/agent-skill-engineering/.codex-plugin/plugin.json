@@ -27,7 +27,7 @@
     ],
     "websiteURL": "https://github.com/zuozh11/agent-skill-engineering",
     "defaultPrompt": [
-      "用无声短片和具体场景，给用户讲清刚才讨论的方案",
+      "把刚才讨论的方案做成带引导的交互原型，带我逐项试完主要操作",
       "修复这个问题并本地提交",
       "翻翻会议记录，查一下候补规则当初是怎么定的"
     ],

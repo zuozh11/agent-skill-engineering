@@ -41,13 +41,9 @@
   :target { scroll-margin-top:12px }
   h3:target,dt:target { background:var(--light) }
 
-  .film { margin:24px auto 40px; width:min(100%,1010px,max(720px,calc((100svh - 282px) * 1.77778))) }
-  .film video { display:block; width:100%; max-height:75svh; background:#0b1127; border-radius:16px }
-  .film figcaption { display:flex; flex-wrap:wrap; align-items:center; gap:5px 20px; margin-top:12px; line-height:1.55; font-size:14px; color:var(--sub) }
-  .film button,.film a { padding:4px 0 }
-  .film button[aria-current=true] { font-weight:600; color:var(--blue) }
-  .film span { margin-right:6px; font-variant-numeric:tabular-nums }
-  .film a { margin-left:auto; white-space:nowrap }
+  .prototype { display:block; border:0; width:100%; height:590px; max-height:calc(100svh - 86px); margin:16px auto 32px }
+  .standalone { padding:4px 18px }
+  .standalone .prototype { margin:0; max-height:calc(100svh - 8px) }
 
   .page { margin-top:32px; display:grid; grid-template-columns:180px minmax(0,1fr); gap:6%; padding:0 3% }
   aside { position:sticky; top:110px; align-self:start }
@@ -115,10 +111,8 @@
     main { padding-top:19px }
     h1 { font-size:28px }
     h2 { font-size:23px }
-    .film { margin:16px auto 30px }
-    .film video { border-radius:9px }
-    .film figcaption { gap:1px 13px; font-size:13px }
-    .film a { margin-left:0 }
+    .prototype { margin:10px 0 24px }
+    .standalone { padding-inline:8px }
     dl>div { grid-template-columns:102px 1fr; gap:8px }
     .case dl>div { grid-template-columns:75px 1fr }
     .case dt { font-size:13px }
@@ -127,14 +121,15 @@
     table { min-width:555px }
   }
   @media print {
-    header,aside,.film { display:none }
+    header,aside,.prototype { display:none }
     main[hidden],.page { display:block!important }
     .scroll { max-height:none; overflow:visible }
   }
 </style>
 </head>
 <body>
-<header>
+{{#standalone}}<div class="wrap standalone">{{stage}}</div>{{/standalone}}
+{{#plan}}<header>
   <div class="wrap bar">
     <strong>{{业务模块}}</strong>
     <nav role="tablist" aria-label="方案内容">{{tabs}}</nav>
@@ -145,14 +140,7 @@
 {{#business}}<main id="read" role="tabpanel" aria-labelledby="business">
   <div class="row"><h1>{{需求名称}}</h1><time datetime="{{出稿日期}}">出稿日期　{{出稿日期}}</time></div>
 
-  {{#video}}<figure class="film">
-    <video aria-label="{{需求名称}} · 无声讲解" controls playsinline preload="metadata"
-      poster="data:image/jpeg;base64,{{poster}}" src="data:video/mp4;base64,{{video}}"></video>
-    <figcaption>
-      {{chapters}}
-      <a download="{{文件名前缀}}-讲解.mp4">下载视频 ↓</a>
-    </figcaption>
-  </figure>{{/video}}
+  {{#prototype}}{{stage}}{{/prototype}}
   <div class="page">
     <aside aria-label="需求目录"></aside>
     <article>{{business}}</article>
@@ -178,19 +166,18 @@
 <script>
   const byId = id => document.getElementById(id);
   const number = n => String(n).padStart(2, '0');
-  const player = document.querySelector('.film video');
   const tabs = [...document.querySelectorAll('[role=tab]')];
   const offsets = tabs.map(() => 0);
   let active = 0;
 
   function switchTab(index) {
     offsets[active] = scrollY;
-    if (index !== 0) player?.pause();
     active = index;
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', i === active);
       byId(tab.getAttribute('aria-controls')).hidden = i !== active;
     });
+    document.querySelector('.prototype')?.contentWindow.postMessage(index === 0 ? 'walkthrough:resume' : 'walkthrough:pause', '*');
     scrollTo(0, offsets[active]);
   }
   tabs.forEach((tab, i) => {
@@ -218,23 +205,28 @@
     role.textContent = byId(role.hash.slice(1)).textContent;
     story.querySelector('b').prepend(number(i + 1) + '　');
   });
-
-  if (player) {
-    document.querySelector('.film a').href = player.src;
-    const chapters = [...document.querySelectorAll('.film button')];
-    chapters.forEach(button => {
-      button.onclick = () => {
-        player.currentTime = Number(button.dataset.time);
-        player.play();
-      };
-    });
-    function markChapter() {
-      const current = chapters.filter(button => Number(button.dataset.time) <= player.currentTime).pop();
-      chapters.forEach(button => button.setAttribute('aria-current', button === current));
+</script>{{/plan}}
+{{#prototype}}<script type="application/json" id="design-prototype">{{prototype}}</script>
+<script>
+  const frame = document.querySelector('.prototype');
+  const { html, guide } = JSON.parse(document.getElementById('design-prototype').textContent);
+  window.addEventListener('message', event => {
+    if (event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (data?.type === 'walkthrough:size' && Number.isFinite(data.height))
+      frame.style.height = Math.max(160, Math.min(4000, data.height)) + 'px';
+    if (data?.type === 'walkthrough:download' && data.file instanceof File &&
+        frame.getClientRects().length && navigator.userActivation.isActive) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(data.file);
+      link.download = data.file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
     }
-    player.ontimeupdate = markChapter;
-    markChapter();
-  }
-</script>
+  });
+  const shell = {{frame}};
+  frame.srcdoc = shell.replace(/<!--(product|guide)-->/g, (_, key) =>
+    key === 'product' ? html : guide.replaceAll('<', '\\u003c'));
+</script>{{/prototype}}
 </body>
 </html>

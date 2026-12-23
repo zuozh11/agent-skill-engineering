@@ -73,8 +73,8 @@ test("所有入口、资源与内部链接都能从独立插件访问", () => {
 });
 
 test("仅 Walkthrough 分发编译器和渲染资源", () => {
-  const assets = new Set(["templates/方案.mdx", "templates/方案.html", "templates/scene.mjs",
-    "scripts/film.mjs", "scripts/render.mjs", "scripts/parser.mjs", "scripts/LICENSE"]);
+  const assets = new Set(["templates/方案.mdx", "templates/方案.html", "templates/原型.html",
+    "templates/引导.json", "templates/引导.html", "scripts/render.mjs", "scripts/parser.mjs", "scripts/LICENSE"]);
   for (const file of fs.readdirSync(skills, { recursive: true })) {
     if (fs.statSync(path.join(skills, file)).isDirectory()) continue;
     if (file.startsWith("walkthrough/") && assets.delete(file.slice("walkthrough/".length))) continue;

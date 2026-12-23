@@ -1,6 +1,6 @@
 # 方案出稿
 
-在需求页先用[无声讲解视频](./VIDEO.md)演给使用者看，再用他们熟悉的语言写清规则和例外。数据设计、API 清单、前端联调说明各自可选。按交付需求选择，涉及接口也不自动附清单。非软件方案沿用同一个播放器和正文格式，按受众组织章节。
+在需求页顶部用[交互原型](./PROTOTYPE.md)引导使用者试完主要操作，再用他们熟悉的语言写清规则和例外。按需选用数据设计、API 清单和前端联调说明。非软件方案按受众组织场景和正文。
 
 ## 软件需求
 
@@ -31,7 +31,6 @@
 
 按[可运行样例](./templates/方案.mdx)在临时目录写一份 MDX。样例只展示语法，替换全部示例业务。第一行用 `# 需求名称`，各节用 `##`。组件独占一块，属性用双引号，正文支持 Markdown 表格和代码块。字段、JSON 和含尖括号的类型用反引号包裹。不要写 HTML、导入或 JS 表达式。
 
-- 视频较长时在标题下按顺序写 `Chapter`。at 是成片中的秒数，可用小数。title 写这一刻能看到什么。短片可以省略章节。
 - `Scenario` 和 `Check` 按名称引用 `Role` 或 `Feature`，脚本生成链接。每个功能的规则紧跟其后。
 - `<Technical />` 后写数据关系和数据库设计，用 `Details` 展开表结构。以下分区按顺序选用，省略不用的标记与正文。
 - `<Interfaces />` 到下一分区之间的内容生成 API 清单页和同源 Markdown。先写公共约定、场景调用顺序与标识传递，再按调用顺序每个接口写一个 `Api`，编号从 01 自动递增。按需补充共用对象和内部处理。只要清单时保留标题和接口区。
@@ -40,13 +39,22 @@
 用 Node.js 18+ 运行[编译脚本](./scripts/render.mjs)。`WALK` 是本技能目录，`WORK` 是临时目录，`OUTPUT` 是交付目录，用绝对路径。
 
 ```sh
-node "$WALK/scripts/render.mjs" "$WORK/方案.mdx" "$OUTPUT" --video "$WORK/movie.mp4"
+# 首次在空目录创建样例，按业务替换三份源稿
+node "$WALK/scripts/render.mjs" --init "$WORK"
+node "$WALK/scripts/render.mjs" "$WORK/方案.mdx" "$OUTPUT"
 ```
 
-内嵌前用 ffprobe 核对无声成片，FFmpeg 提取首帧作封面。只要清单时将 `--video` 和路径换成 `--api-only`。单独交付联调说明用 `--frontend-only`，生成 `YYYY-MM-DD-需求名称-前端联调说明.html`，仅内嵌标题和联调区源稿。明确要求方案省略视频时用 `--text-only`。这三种模式只需要 Node.js。缺少制作条件时先尝试可用的本地工具，仍受阻就说明缺口，不把无视频的草稿当成成品。
+默认从 MDX 同目录的 `原型.html` 和 `引导.json` 制作交互原型，随正文嵌入 `YYYY-MM-DD-需求名称-方案.html`。每份 HTML 都可以离线使用。命令末尾按需加一个选项。
 
-脚本按本机当地日期生成 `YYYY-MM-DD-需求名称-方案.html` 与适用的 `YYYY-MM-DD-需求名称-API清单.md`，同日重名时自动追加序号。HTML 按所选内容内嵌视频、清单下载和 MDX 源稿，离线可看。交付前核对首屏能播放、章节能跳到对应动作、正文与视频结论一致。交付时链接 HTML 和适用的清单，用户想直接看视频时另附 MP4。
+| 选项 | 交付内容 |
+| --- | --- |
+| `--prototype-only` | 单独的 `YYYY-MM-DD-需求名称-引导原型.html`，MDX 只需标题 |
+| `--text-only` | 用户明确省略原型时，按 MDX 分区生成方案 |
+| `--api-only` | 只出 `YYYY-MM-DD-需求名称-API清单.md` |
+| `--frontend-only` | 只出 `YYYY-MM-DD-需求名称-前端联调说明.html`，仅内嵌标题和联调区源稿 |
 
-改稿用 `node "$WALK/scripts/render.mjs" --extract "$HTML" > "$WORK/方案.mdx"` 提取源文。旧版 `Step` 改成对应镜头，有需要再写章节。无源稿的历史文件按原稿还原。视频内容仍适用时可用 `--extract-video` 代替 `--extract`，输出重定向到新的 MP4 文件。日常开发不自动回写历史方案。
+后三种只读 MDX。完整方案或正文包含接口区时，同时生成同源 Markdown 清单。按本机日期出稿，同日重名自动追加序号。交付前核对主要场景操作、结果和正文一致。交付时链接 HTML 和适用的清单。
+
+改稿用 `node "$WALK/scripts/render.mjs" --unpack "$HTML" "$WORK"` 取回三份源稿。仅提取正文用 `node "$WALK/scripts/render.mjs" --extract "$HTML" > "$WORK/方案.mdx"`，同样支持历史 HTML。重出旧版时移除 `Step`、`Chapter`，按实际操作补做引导原型。无源稿的历史文件按原稿还原。日常开发不自动回写历史方案。
 
 优先用指定位置或已有需求目录。新需求在 `docs/scratch/` 下按最大序号加一创建 `NN-中文需求名/`，从 `01` 起。明确要求原位更新时在临时目录编译后替换指定文件，注明更新日期。

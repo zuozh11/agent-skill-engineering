@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden }
+  body { display:flex; flex-direction:column }
+  #walkthrough { flex:none; height:116px; z-index:1 }
+  #viewport { overflow:auto; isolation:isolate }
+  #product { display:flow-root; position:relative }
+  #product [hidden] { display:none!important }
+</style>
+</head>
+<body>
+<div id="walkthrough"></div>
+<div id="viewport"><div id="product"><!--product--></div></div>
+<script type="application/json" id="scenes"><!--guide--></script>
+<template id="controls">
+<style>
+  :host { --purple:#8040e8; font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; color:white }
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  .coach, .show {
+    position:fixed; top:8px; left:0; border:1px solid #ffffff52; border-radius:15px;
+    background:rgba(40,28,68,.78); backdrop-filter:blur(20px) saturate(155%); -webkit-backdrop-filter:blur(20px) saturate(155%);
+    box-shadow:inset 0 1px 0 #ffffff29,0 5px 16px #24134624,0 1px 3px #2413461c;
+  }
+  .coach { width:min(656px,100%); padding:8px 12px 10px; overflow:hidden; container:bar/inline-size }
+  .progress { position:absolute; left:0; bottom:0; height:3px; width:100%; background:#ba93ff; transform:scaleX(0); transform-origin:left }
+  .rail, nav, .actions, .grip, button, p { display:flex; align-items:center }
+  .rail { justify-content:space-between; gap:8px }
+  nav { flex:auto; gap:3px; flex-wrap:wrap }
+  .actions { gap:2px }
+  .grip { gap:5px; color:#f1eaff; font-weight:600; min-height:27px; white-space:nowrap; cursor:grab; user-select:none; touch-action:none }
+  .grip svg { width:13px; height:18px; color:#cbabff; fill:currentColor }
+  .grip:active { cursor:grabbing }
+  button { cursor:pointer; color:#f7f2ff; font:inherit; font-size:12px; font-weight:500; gap:4px;
+           padding:4px 7px; border:0; border-radius:30px; background:none; min-height:26px; white-space:nowrap }
+  button svg { width:15px; height:15px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none }
+  button:hover { background:#4c386d }
+  button:disabled { opacity:.55; cursor:default }
+  :focus-visible { outline:2px solid #ebdfff; outline-offset:1px }
+  [aria-current=step] { background:#773ce0; color:white }
+  .play { background:#f1e7ffeb; color:#32204e; padding:4px 9px }
+  .play:hover { background:#dac2ff }
+  .play svg { width:13px; fill:currentColor; stroke:none }
+  .show { padding:5px 12px }
+  .notes { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; border-top:1px solid #ffffff35; padding-top:7px; margin-top:7px }
+  p { align-items:flex-start; gap:7px; margin:0; text-wrap:pretty; overflow-wrap:anywhere }
+  p:only-child { grid-column:1/-1 }
+  i { font:650 11px/17px -apple-system,sans-serif; width:17px; height:17px; flex:none; background:#7841d8; border-radius:50%; text-align:center; margin-top:1px }
+  .marks { position:fixed; inset:0; overflow:clip; pointer-events:none }
+  .mark { position:absolute; border:2px dashed var(--purple); border-radius:8px; box-shadow:0 0 0 1.5px #ffffffc9 }
+  .aim { border-style:solid }
+  .mark i { position:absolute; width:20px; height:20px; line-height:17px; top:-13px; left:-10px;
+            color:white; font-size:12px; border:1.5px solid white; background:var(--purple); box-shadow:0 1px 4px #39198838 }
+  .cursor { position:absolute; width:26px; height:31px; fill:var(--purple); stroke:white; stroke-width:2.3; filter:drop-shadow(0 1px 1px #25114455) }
+  @media (prefers-reduced-motion:no-preference) {
+    .mark { animation:enter .32s ease var(--delay) backwards }
+    p { animation:explain .28s ease var(--delay) backwards }
+    .cursor path { transform-origin:top left; animation:point 2.1s ease-in-out infinite }
+  }
+  @keyframes explain { from { opacity:.62; transform:translateY(2px) } }
+  @keyframes enter { from { opacity:0; transform:translateY(4px) } }
+  @keyframes point { 20% { transform:translate(-4px,-4px) scale(.92) } 40% { transform:none } }
+  @container bar (max-width:625px) {
+    .rail { flex-wrap:wrap; gap:5px }
+    nav { order:3; width:100%; justify-content:space-between }
+    nav button { padding-inline:4px }
+    .notes { gap:5px; grid-template-columns:1fr }
+    p { font-size:12px }
+  }
+  @container bar (max-width:345px) {
+    nav button { padding:3px; font-size:11px }
+    .actions button { padding-inline:4px }
+  }
+</style>
+<div class="marks" aria-hidden="true">
+  <div class="boxes"></div>
+  <svg class="cursor" hidden viewBox="0 0 28 32"><path d="m3 2 22 15-10 1 6 10-5 2-6-10-6 7z"/></svg>
+</div>
+<section class="coach" aria-label="演示引导">
+  <div class="rail">
+    <div class="grip" tabindex="0" aria-label="拖动演示引导，可使用方向键" title="拖动工具栏">
+      <svg viewBox="0 0 16 24" aria-hidden="true"><circle cx="4" cy="5" r="1.8"/><circle cx="11" cy="5" r="1.8"/><circle cx="4" cy="12" r="1.8"/><circle cx="11" cy="12" r="1.8"/><circle cx="4" cy="19" r="1.8"/><circle cx="11" cy="19" r="1.8"/></svg>演示引导
+    </div>
+    <nav aria-label="操作场景"></nav>
+    <div class="actions">
+      <button class="play"><svg viewBox="0 0 24 24"><path/></svg><span></span></button>
+      <button class="first" aria-label="回到开头" title="回到开头"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 10A8.3 8.3 0 1 1 5 16"/></svg></button>
+      <button class="hide">隐藏引导<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+  </div>
+  <div class="notes" aria-live="polite" aria-atomic="true"></div>
+  <div class="progress"></div>
+</section>
+<button class="show" hidden>显示引导</button>
+</template>
+<script>
+(() => {
+  const scenes = JSON.parse(document.getElementById('scenes').textContent);
+  const product = document.getElementById('product');
+  const host = document.getElementById('walkthrough');
+  const shadow = host.attachShadow({ mode:'open' });
+  shadow.append(document.getElementById('controls').content);
+  const ui = selector => shadow.querySelector(selector);
+  const panel = ui('.coach'), grip = ui('.grip'), cursor = ui('.cursor'), play = ui('.play');
+  const notes = ui('.notes'), boxes = ui('.boxes');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+  const visible = selector => [...product.querySelectorAll(selector)].filter(el =>
+    el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+  const dialog = () => visible('[role=dialog],dialog[open]').at(-1);
+  const waiting = { action:'wait', notes:[['[role=dialog],dialog[open]', '先完成或关闭当前弹窗，再继续所选操作。']] };
+  let scene = scenes[0], current, action, pending, playing = false, timer, frame;
+  let drag, preferred, lastPoint, progress, lastHeight, suspended = false;
+
+  function place(x, y) {
+    const left = clamp(x, 0, innerWidth - panel.offsetWidth);
+    const top = clamp(y, 8, innerHeight - panel.offsetHeight - 8);
+    Object.assign(panel.style, { left:left+'px', top:top+'px' });
+    return { left, top };
+  }
+
+  function arrange() {
+    const height = panel.hidden ? 46 : Math.max(panel.offsetWidth < 650 ? 158 : 124, panel.offsetHeight + 24);
+    host.style.height = height + 'px';
+    const total = height + product.offsetHeight + 2;
+    if (total !== lastHeight) {
+      parent.postMessage({ type:'walkthrough:size', height:total }, '*');
+      lastHeight = total;
+    }
+    if (drag || panel.hidden) return;
+    const { left, top } = place(preferred?.left ?? 0, preferred?.top ?? 8);
+    if (top === 8) return;
+    const rect = panel.getBoundingClientRect();
+    const blocked = [...boxes.children, dialog()].some(el => {
+      if (!el || el.hidden) return false;
+      const b = el.getBoundingClientRect();
+      return b.top < rect.bottom+12 && b.bottom > top-12 && b.left < rect.right+12 && b.right > left-12;
+    });
+    if (blocked) place(0, 8);
+  }
+
+  grip.onpointerdown = e => {
+    if (e.button !== 0 || drag) return;
+    e.preventDefault();
+    drag = { id:e.pointerId, x:e.clientX-panel.offsetLeft, y:e.clientY-panel.offsetTop };
+    grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointermove = e => {
+    if (drag?.id === e.pointerId) preferred = place(e.clientX-drag.x, e.clientY-drag.y);
+  };
+  grip.onlostpointercapture = () => { drag = null; arrange(); };
+  grip.onkeydown = e => {
+    const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    preferred = place(panel.offsetLeft+d[0]*20, panel.offsetTop+d[1]*20);
+    arrange();
+  };
+
+  // Intersect each target with its scroll containers before grouping table cells or form fields.
+  function bounds(elements) {
+    const rects = [];
+    for (const el of elements) {
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const style = getComputedStyle(p);
+        const b = p.getBoundingClientRect();
+        if (style.overflowX !== 'visible') { left = Math.max(left,b.left); right = Math.min(right,b.right); }
+        if (style.overflowY !== 'visible') { top = Math.max(top,b.top); bottom = Math.min(bottom,b.bottom); }
+      }
+      if (right-left > 3 && bottom-top > 3) rects.push({left, top, right, bottom});
+    }
+    if (!rects.length) return;
+    const left = Math.max(3, Math.min(...rects.map(b=>b.left))-4);
+    const top = Math.max(3, Math.min(...rects.map(b=>b.top))-4);
+    const right = Math.min(innerWidth-3, Math.max(...rects.map(b=>b.right))+4);
+    const bottom = Math.min(innerHeight-3, Math.max(...rects.map(b=>b.bottom))+4);
+    return { left, top, right, bottom };
+  }
+
+  function position(enter) {
+    cursor.setAttribute('hidden', '');
+    current.notes.forEach(([selector], i) => {
+      const box = boxes.children[i];
+      const targets = visible(selector);
+      const b = bounds(box.classList.contains('aim') ? targets.slice(0,1) : targets);
+      box.hidden = !b;
+      if (!b) return;
+      Object.assign(box.style, { left:b.left+'px', top:b.top+'px', width:b.right-b.left+'px', height:b.bottom-b.top+'px' });
+      box.firstChild.style.left = (b.left < 14 || (i%2 && b.right+10 < innerWidth)) ? 'calc(100% - 12px)' : '-10px';
+      if (!box.classList.contains('aim')) return;
+      const x = clamp(b.right-14,0,innerWidth-28), y = Math.min(b.bottom-10,innerHeight-32);
+      cursor.removeAttribute('hidden');
+      cursor.style.left = x+'px';
+      cursor.style.top = y+'px';
+      if (enter && !reduced.matches) {
+        const from = lastPoint ?? { x:innerWidth*.45, y:innerHeight*.5 };
+        cursor.getAnimations().forEach(a => a.cancel());
+        cursor.animate([{ transform:`translate(${from.x-x}px,${from.y-y}px)`, opacity:0 }, { transform:'none', opacity:1 }],
+          { duration:480, delay:80+i*400, easing:'cubic-bezier(.3,.1,.22,1)', fill:'backwards' });
+      }
+      lastPoint = { x, y };
+    });
+    arrange();
+  }
+
+  function playback(enabled) {
+    clearTimeout(timer);
+    progress?.cancel();
+    playing = enabled;
+    ui('.play path').setAttribute('d', playing ? 'M5 4h5v16H5zM14 4h5v16h-5z' : 'M5 3v18l16-9z');
+    ui('.play span').textContent = playing ? '暂停' : '自动演示';
+  }
+
+  function schedule() {
+    if (suspended || document.hidden || panel.hidden || action === 'wait') return;
+    const ms = current.ms ?? Math.max(2400, current.notes.map(n => n[1]).join('').length*85);
+    // After a result, carry the guide to the next entry even in manual mode.
+    // This timer can only move the guide. Only explicit playback can operate the product.
+    if (action === 'look') {
+      const next = scenes[scenes.indexOf(scene)+1];
+      if (!next || dialog()) return playback(false);
+      timer = setTimeout(() => {
+        if (dialog()) return playback(false);
+        scene = next;
+        refresh(true);
+      }, ms);
+    } else if (playing) timer = setTimeout(operate, ms);
+    else return;
+    if (!reduced.matches) progress = ui('.progress').animate(
+      [{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], ms);
+  }
+
+  function operate() {
+    if (!playing) return;
+    const target = visible(current.notes.at(-1)[0])[0];
+    if (!target || target.matches(':disabled') || (dialog() && !dialog().contains(target))) return playback(false);
+    // Let an asynchronous update arrive. Never retry an unchanged control.
+    timer = setTimeout(() => playback(false), 8000);
+    if (action === 'sample') target.dispatchEvent(new CustomEvent('walkthrough:sample', { bubbles:true }));
+    else if (action === 'fill') {
+      target.value = current.value;
+      for (const type of ['input','change']) target.dispatchEvent(new Event(type, { bubbles:true }));
+    } else if (target.matches('input[type=file],a[download]')) return playback(false);
+    else target.click();
+    update();
+  }
+
+  const operation = (item, step) => step.action ??
+    (step.value !== undefined ? 'fill' : step === item.steps.at(-1) ? 'look' : 'click');
+  const actionable = type => !['look','wait'].includes(type);
+
+  function paint(step) {
+    playback(playing && step !== waiting);
+    current = step;
+    action = operation(scene, step);
+    play.disabled = step === waiting;
+    [...ui('nav').children].forEach((b,i) => {
+      if (scenes[i] === scene) b.setAttribute('aria-current','step');
+      else b.removeAttribute('aria-current');
+    });
+    notes.replaceChildren();
+    boxes.replaceChildren();
+    step.notes.forEach(([, text], i) => {
+      const number = document.createElement('i');
+      number.textContent = i+1;
+      const note = document.createElement('p'), box = document.createElement('div');
+      for (const el of [note,box]) el.style.setProperty('--delay', 80+i*400+'ms');
+      note.append(number, text);
+      box.className = 'mark' + (actionable(action) && i === step.notes.length-1 ? ' aim' : '');
+      box.append(number.cloneNode(true));
+      boxes.append(box);
+      notes.append(note);
+    });
+    arrange();
+    reveal();
+    position(true);
+    schedule();
+  }
+
+  function reveal() {
+    if (current === waiting || panel.hidden) return;
+    for (const [selector] of current.notes) {
+      const el = visible(selector)[0];
+      if (!el) continue;
+      const b = bounds([el]), rect = el.getBoundingClientRect();
+      if (b && b.right-b.left >= rect.width && b.bottom-b.top >= rect.height) continue;
+      el.scrollIntoView({ block:'nearest', inline:'center', behavior:reduced.matches ? 'instant' : 'smooth' });
+    }
+  }
+
+  // Prefer the most specific visible state. Re-selecting a completed task should show its entry again.
+  const states = item => item.steps.slice(1).reverse().filter(step => visible(step.when).length);
+  let previousResult;
+  function refresh(start = false) {
+    arrange();
+    if (panel.hidden || suspended || document.hidden) return;
+    const modal = dialog();
+    if (pending && !modal) {
+      pending = false;
+      start = true;
+    }
+    const matches = states(scene);
+    if (start) previousResult = modal ? null : scene.steps.at(-1);
+    if (matches[0] !== previousResult) previousResult = null;
+    const step = pending ? waiting : matches.find(s => s !== previousResult) ?? scene.steps[0];
+    if (step !== current || start) paint(step);
+    else position(false);
+  }
+
+  function update() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => refresh());
+  }
+  function choose(next) {
+    playback(false);
+    scene = next;
+    const modal = dialog();
+    pending = modal && !states(scene).some(s => s.notes.some(([selector]) =>
+      visible(selector).some(el => modal.contains(el))));
+    refresh(true);
+  }
+  scenes.forEach(item => {
+    const b = document.createElement('button');
+    b.textContent = item.title;
+    b.onclick = () => choose(item);
+    ui('nav').append(b);
+  });
+  ui('.first').onclick = () => choose(scenes[0]);
+  ui('.hide').onclick = () => {
+    playback(false);
+    ui('.marks').hidden = panel.hidden = true;
+    ui('.show').hidden = false;
+    arrange();
+  };
+  ui('.show').onclick = () => {
+    ui('.marks').hidden = panel.hidden = false;
+    ui('.show').hidden = true;
+    current = null;
+    refresh();
+  };
+  play.onclick = () => {
+    if (playing) return playback(false);
+    playback(true);
+    if (action === 'look' && scene === scenes.at(-1)) {
+      scene = scenes[0];
+      return refresh(true);
+    }
+    schedule();
+  };
+
+  for (const type of ['pointerdown','keydown','drop','input','change','click']) product.addEventListener(type, event => {
+    if (event.isTrusted && playing && !['input','change'].includes(type)) playback(false);
+    if (type === 'click' || type === 'input' || type === 'change') {
+      previousResult = null;
+      if (current && !pending && !dialog() && type === 'click' && !playing) {
+        const hits = step => event.target.closest(step.notes.at(-1)[0]);
+        if (!actionable(action) || !hits(current)) {
+          // A result may point at another task's entry. Only actionable targets own clicks.
+          const owns = (item, step) => actionable(operation(item,step)) && hits(step);
+          const direct = scenes.find(item => owns(item,item.steps[0])) ??
+            scenes.find(item => states(item).some(step => owns(item,step)));
+          if (direct) scene = direct;
+        }
+      }
+      update();
+    }
+  }, true);
+  function visibility() {
+    playback(false);
+    if (!document.hidden && !suspended && !panel.hidden) {
+      current = null;
+      refresh();
+    }
+  }
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('message', e => {
+    if (e.source !== parent || !['walkthrough:pause','walkthrough:resume'].includes(e.data)) return;
+    suspended = e.data === 'walkthrough:pause';
+    visibility();
+  });
+  document.addEventListener('scroll', update, true);
+  product.addEventListener('animationend', update);
+  product.addEventListener('transitionend', update);
+  window.addEventListener('resize', () => {
+    update();
+    requestAnimationFrame(() => { if (current && !suspended) reveal(); });
+  });
+  const observer = new ResizeObserver(update);
+  observer.observe(product);
+  observer.observe(panel);
+  new MutationObserver(update).observe(product, { childList:true, subtree:true, attributes:true, characterData:true });
+  refresh(true);
+})();
+</script>
+</body>
+</html>
