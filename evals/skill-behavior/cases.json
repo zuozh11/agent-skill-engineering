@@ -127,6 +127,12 @@
     "checks": ["交付同日期同需求名的 HTML 方案和 Markdown 接口清单，正文均有出稿日期，清单包含 GET 和 PATCH；可展开完整入参、出参和异常，数据库设计说明新增列的类型、默认值、空值、存量与新用户处理", "按一次操作说明保存成功或失败时的存储值和发信结果，区分原有结构与设计，不编造账号", "无需新表和新接口，不执行迁移，不编造已存在的列或索引"]
   },
   {
+    "id": "frontend-flow",
+    "skill": "walkthrough",
+    "prompt": "用 $walkthrough 只给前端写一份定标联调说明。采购员从路由取 quoteId，GET /quotes/{quoteId} 返回 lines[{lineId, offers:[{offerId, price}]}]。页面切换报价只读这份响应。定标用 POST /quotes/{quoteId}/award 提交选中的 lineId、offerId 对。成功后用返回的 awardId 调 GET /awards/{awardId}。后端同一事务写审计表 award_log，触发内部消息通知。报价错行时提示重新选择，不查结果。只读模式隐藏定标按钮。",
+    "checks": ["只交付离线联调 HTML，图和步骤能看出正常及错行后的调用差异", "区分路由、同一行报价与成功响应的标识来源和去向，切换报价不请求", "单列只读规则，无审计表、事务或内部通知，无完整 API 清单"]
+  },
+  {
     "id": "api-flow",
     "skill": "walkthrough",
     "prompt": "用 $walkthrough 只写一份 API 清单。采购员打开询价详情，已有 GET /quotes/{quoteId} 返回 lines[{lineId, offers:[{offerId, price}]}]。在页面切换报价只读这份响应。新增 POST /quotes/{quoteId}/award 收到选中的 lineId、offerId 对，必须属于同一行。整批成功才更新定标并在同一次操作内写入审计记录，返回 awardId 供已有 GET /awards/{awardId} 查结果。任一行不匹配整批不落库，提示“报价与行不匹配”。审计不对外开放。",

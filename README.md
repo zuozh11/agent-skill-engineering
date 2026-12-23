@@ -35,8 +35,9 @@
 
 `walkthrough` 给使用者和评审人讲清方案。沿用 `teach` 的讲法，跟着同一个例子看操作、结果和容易忽略的例外。只要口头解释或一张表时，按需直接回答。
 
-- `YYYY-MM-DD-需求名称-方案.html` 顶部是一条能独立看懂的[无声讲解视频](plugins/agent-skill-engineering/skills/walkthrough/VIDEO.md)。可以拖动、按章节回看、下载 MP4。正文讲清使用场景和规则，开发人员可切到数据与接口页。
-- `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。没有接口就省去清单。只要清单时无需制作视频。
+- `YYYY-MM-DD-需求名称-方案.html` 顶部是一条能独立看懂的[无声讲解视频](plugins/agent-skill-engineering/skills/walkthrough/VIDEO.md)。可以拖动、按章节回看、下载 MP4。正文讲清使用场景和规则，数据设计、API 清单和前端联调说明可分别选用。
+- `YYYY-MM-DD-需求名称-API清单.md` 和页面来自同一份 [MDX](plugins/agent-skill-engineering/skills/walkthrough/templates/方案.mdx)。只在需要清单时生成。
+- 前端联调说明按场景画出调用顺序和关键分支，配合步骤讲清字段传递与页面特有规则，省去纯后端处理。可单独交付 `YYYY-MM-DD-需求名称-前端联调说明.html`。只出联调说明或 API 清单时无需制作视频。
 
 成稿可离线打开，能从 HTML 取回源稿和视频。重新出稿保留旧版。编译需要 Node.js 18+，嵌入视频还需要 FFmpeg 和 ffprobe。内置[制片样例](plugins/agent-skill-engineering/skills/walkthrough/templates/scene.mjs)在临时目录用 `@napi-rs/canvas` 绘制，成品无需安装依赖。
 

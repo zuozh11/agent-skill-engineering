@@ -29,6 +29,8 @@ const fields = {
   Check: "feature result",
   Technical: "",
   Interfaces: "",
+  Frontend: "",
+  Flow: "",
   Details: "title code",
   Api: "title change method path caller",
 };
@@ -45,13 +47,21 @@ function attributes(node) {
     props[attr.name] = attr.value.trim();
   }
   if (required.size) fail(node, `${name} 缺少 ${[...required].join(", ")}`);
-  if (["Details", "Api"].includes(name) !== Boolean(children.length))
+  if (["Details", "Api", "Flow"].includes(name) !== Boolean(children.length))
     fail(node, `检查 ${name} 的正文或闭合方式`);
   children.forEach(checkMarkdown);
   return props;
 }
 
-function compile(source, date, apiOnly) {
+function flow(node) {
+  const [steps, branches, extra] = node.children;
+  if (steps.type !== "list" || !steps.ordered || steps.children.length < 2 || extra ||
+      (branches && (branches.type !== "list" || branches.ordered)))
+    fail(node, "Flow 需要至少两步有序列表，末尾可附无序列表表示分支");
+  return `<figure class="flow" aria-label="调用流程">${markdown(node.children)}</figure>`;
+}
+
+function compile(source, date, mode) {
   const [heading, ...nodes] = parse(source).children;
   if (
     heading?.type !== "heading" ||
@@ -77,13 +87,18 @@ function compile(source, date, apiOnly) {
 
   const business = [],
     technical = [],
+    interfaces = [],
+    frontend = [],
     chapters = [],
     overview = [],
     checklist = [];
   const endpoints = new Set();
   let page = business,
-    interfaces = false,
+    frontendStart,
+    hasFlow = false,
+    hasInterfaces = false,
     section = 0;
+  const sections = { Technical: technical, Interfaces: interfaces, Frontend: frontend };
   const raw = (n) => source.slice(n.position.start.offset, n.position.end.offset);
   const body = (n) =>
     source.slice(n.children[0].position.start.offset, n.children.at(-1).position.end.offset);
@@ -94,7 +109,7 @@ function compile(source, date, apiOnly) {
   };
   for (const n of nodes) {
     if (!n.props) {
-      if (interfaces) checklist.push(raw(n));
+      if (page === interfaces) checklist.push(raw(n));
       if (n.type === "heading" && n.depth === 2) {
         if (page.length) page.push("</section>");
         page.push(`<section id="s${++section}">`);
@@ -104,13 +119,17 @@ function compile(source, date, apiOnly) {
     }
     const p = n.props;
     const a = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, escape(v)]));
-    if (n.name === "Technical" || n.name === "Interfaces") {
-      if (interfaces || (n.name === "Technical" && page === technical)) fail(n, "分区标记重复或顺序错误");
-      page = technical;
-      interfaces = n.name === "Interfaces";
+    if (Object.hasOwn(sections, n.name)) {
+      const order = Object.values(sections);
+      if (order.indexOf(page) >= order.indexOf(sections[n.name])) fail(n, "分区标记重复或顺序错误");
+      if (n.name === "Frontend") frontendStart = n.position.start.offset;
+      if (n.name === "Interfaces") hasInterfaces = true;
+      page = sections[n.name];
       continue;
     }
-    if (interfaces && n.name !== "Api") fail(n, "接口区只允许 Markdown 和 Api");
+    if (page === interfaces && n.name !== "Api") fail(n, "接口区只允许 Markdown 和 Api");
+    if (page === frontend && n.name !== "Flow") fail(n, "联调区只允许 Markdown 和 Flow");
+    if (n.name === "Flow" && page !== frontend) fail(n, "Flow 前需要 <Frontend />");
     if (n.name === "Chapter") {
       if (page !== business || page.length) fail(n, "Chapter 放在需求名称下、正文前");
       const at = Number(p.at);
@@ -122,6 +141,10 @@ function compile(source, date, apiOnly) {
     if (n.name !== "Api" && !page.length) fail(n, "组件前缺少二级标题");
     if (page === technical && !["Details", "Api"].includes(n.name)) fail(n, "业务组件应放在技术区之前");
     switch (n.name) {
+      case "Flow":
+        page.push(flow(n));
+        hasFlow = true;
+        break;
       case "Role":
         page.push(`<dl><div><dt id="${ids.Role.get(p.name)}">${a.name}</dt><dd>${a.scope}</dd></div></dl>`);
         break;
@@ -144,7 +167,7 @@ function compile(source, date, apiOnly) {
         );
         break;
       case "Api": {
-        if (!interfaces) fail(n, "Api 前需要 <Interfaces />");
+        if (page !== interfaces) fail(n, "Api 前需要 <Interfaces />");
         const endpoint = p.method + " " + p.path;
         if (endpoints.has(endpoint)) fail(n, "接口重复：" + endpoint);
         endpoints.add(endpoint);
@@ -168,8 +191,10 @@ function compile(source, date, apiOnly) {
       }
     }
   }
-  if (!apiOnly && !business.length) throw Error("缺少需求正文");
-  if ((interfaces || apiOnly) && !overview.length) throw Error("接口区缺少 Api");
+  if (["--video", "--text-only"].includes(mode) && !business.length) throw Error("缺少需求正文");
+  if ((frontendStart !== undefined || mode === "--frontend-only") && !hasFlow)
+    throw Error("前端联调说明需要 <Frontend /> 和调用图 Flow");
+  if ((hasInterfaces || mode === "--api-only") && !overview.length) throw Error("接口区缺少 Api");
   const api = overview.length
     ? [
         "# " + title + " · API 清单",
@@ -184,7 +209,10 @@ function compile(source, date, apiOnly) {
       ].join("\n\n") + "\n"
     : "";
   const close = (parts) => (parts.length ? parts.join("\n") + "</section>" : "");
-  return { title, api, technical: close(technical), business: close(business), chapters };
+  if (mode === "--frontend-only")
+    return { title, frontend: close(frontend), source: raw(heading) + "\n\n" + source.slice(frontendStart) };
+  return { title, api, technical: close(technical), interfaces: close(interfaces),
+    frontend: close(frontend), business: close(business), chapters, source };
 }
 
 // Only the explicit CLI argument may select a local media file. MDX stays static.
@@ -221,34 +249,43 @@ function main(input, directory, ...args) {
     return process.stdout.write(Buffer.from(match[1], "base64"));
   }
   const [mode, video] = args;
-  const valid = mode === "--video" ? args.length === 2 && video : args.length === 1 && ["--text-only", "--api-only"].includes(mode);
+  const valid = mode === "--video" ? args.length === 2 && video : args.length === 1 && ["--text-only", "--api-only", "--frontend-only"].includes(mode);
   if (!input || !directory || !valid)
-    throw Error("node render.mjs 源文件.mdx 输出目录 --video 讲解.mp4 | --text-only | --api-only，或 --extract / --extract-video 方案.html");
+    throw Error("node render.mjs 源文件.mdx 输出目录 --video 讲解.mp4 | --text-only | --api-only | --frontend-only，或 --extract / --extract-video 方案.html");
   const source = fs.readFileSync(input, "utf8");
   const date = new Date().toLocaleDateString("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" });
-  const doc = compile(source, date, mode === "--api-only");
+  const doc = compile(source, date, mode);
   if (mode === "--video") Object.assign(doc, embedVideo(video, doc.chapters));
   const name = date + "-" + doc.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-");
   fs.mkdirSync(directory, { recursive: true });
   let prefix = name;
   const file = (ext) => path.join(directory, prefix + "-" + ext);
-  for (let i = 2; ["方案.html", "API清单.md"].some((ext) => fs.existsSync(file(ext))); i++)
+  for (let i = 2; ["方案.html", "API清单.md", "前端联调说明.html"].some((ext) => fs.existsSync(file(ext))); i++)
     prefix = name + "-" + i;
   const files = new Map();
   if (mode !== "--api-only") {
-    const shell = template("方案.html").replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, key, html) =>
-      doc[key] ? html : "",
-    );
+    const pages = [
+      ["business", "read", "需求方案"], ["technical", "tech", "数据设计"],
+      ["interfaces", "api", "API 清单"], ["frontend", "integration", "前端联调说明"],
+    ].filter(([key]) => doc[key]);
+    const tabs = pages.map(([key, id, label], i) =>
+      `<button role="tab" id="${key}" aria-controls="${id}" aria-selected="${i === 0}">${label}</button>`
+    ).join("\n");
+    const sections = (html) => html.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g,
+      (_, key, body) => doc[key] ? sections(body) : "");
+    const shell = sections(template("方案.html"));
     files.set(
-      file("方案.html"),
+      file(doc.business ? "方案.html" : "前端联调说明.html"),
       fill(shell, {
         ...doc,
+        tabs,
+        frontendHidden: doc.business ? "hidden" : "",
         需求名称: escape(doc.title),
         业务模块: escape(doc.title),
         文件名前缀: escape(prefix),
         出稿日期: date,
-        清单Base64: base64(doc.api),
-        source: base64(source),
+        清单Base64: base64(doc.api || ""),
+        source: base64(doc.source),
       }),
     );
   }

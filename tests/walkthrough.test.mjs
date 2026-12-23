@@ -30,7 +30,8 @@ function workspace(t) {
 
 test("离线方案与下载清单同源，提取后重出不覆盖原稿", (t) => {
   const { run, render } = workspace(t);
-  const source = example + "\n" + example.slice(example.indexOf("<Api ")).replace("PATCH", "GET");
+  const extra = example.slice(example.indexOf("<Api "), example.indexOf("<Frontend />"));
+  const source = example.replace("<Frontend />", extra.replace("PATCH", "GET") + "<Frontend />");
   const [html, api] = render(source, "--text-only");
   const page = fs.readFileSync(html, "utf8");
   const list = fs.readFileSync(api, "utf8");
@@ -85,4 +86,29 @@ test("真实无声 MP4 可离线取回，章节指向成片，拒绝音轨和越
   assert.throws(() => render(example.replace('at="16"', 'at="9"'), "--video", file), /递增/);
   encode("-i", file, "-f", "lavfi", "-i", "anullsrc", "-t", "18", "-c:v", "copy", "-c:a", "aac", "sound.mp4");
   assert.throws(() => render(example, "--video", "sound.mp4"), /音轨/);
+});
+
+test("前端联调与 API 可独立选择，单发联调时连内嵌源稿也隔离", (t) => {
+  const { run, render } = workspace(t);
+  const [plan, notes] = example.split("<Frontend />");
+  const front = "<Frontend />" + notes;
+  const requirements = plan.split("<Technical />")[0];
+  const [combined, list] = render(example, "--text-only");
+  assert.doesNotMatch(fs.readFileSync(list, "utf8"), /Flow|Frontend|无需解析/);
+  assert.match(fs.readFileSync(combined, "utf8"), /id="integration"/);
+  const [apiPlan] = render(plan, "--text-only");
+  assert.doesNotMatch(fs.readFileSync(apiPlan, "utf8"), /id="integration"/);
+  const files = render(requirements + front, "--text-only");
+  assert.equal(files.length, 1);
+  assert.doesNotMatch(fs.readFileSync(files[0], "utf8"), /id="api"|download=|id="tech"/);
+  const [only] = render(example, "--frontend-only");
+  const html = fs.readFileSync(only, "utf8");
+  assert.match(only, /前端联调说明.html$/);
+  assert.match(html, /<figure class="flow"[^>]*><ol>[^]*<ul>/);
+  assert.doesNotMatch(html, /<video|数据模型|id="read"|API 清单|undefined|\{\{/);
+  const recovered = run("--extract", only).stdout;
+  assert.equal(recovered, "# 修改通知偏好\n\n" + front);
+  assert.equal(render(recovered, "--frontend-only").length, 1);
+  assert.throws(() => render(plan, "--frontend-only"), /Flow/);
+  assert.throws(() => render(example.replace("1. 关闭邮件提醒", "关闭邮件提醒"), "--text-only"), /Flow/);
 });
